@@ -19,6 +19,7 @@
   v1.8 — 2026-11-23 — Nivå 11: Bläckfiskens hemlighet, svensk läsförståelse med egna svar och ledtrådar.
   v1.9 — 2026-12-09 — Nivå 12: The Double-Decker Bus, 17 nya engelska glosor.
   v1.10 — 2026-12-09 — Fyra stavningsfrågor med bokstavsklossar på bussnivån och åtta nya figurer i butiken.
+  v1.11 — 2026-12-09 — Bussnivån spelas med flervalsfrågor och bokstavsklossar, utan tangentbord.
 -->
 <style>
   :root{
@@ -644,7 +645,7 @@
 
   </div>
   <div class="noggin">Baserat på forskning om spaced retrieval &amp; aktiv återkallning (testing effect) — kortare, roliga övningspass ger bättre inlärning än att bara läsa listan.</div>
-  <div style="text-align:center; margin-top:8px; opacity:0.3; font-size:0.7em;">v1.10</div>
+  <div style="text-align:center; margin-top:8px; opacity:0.3; font-size:0.7em;">v1.11</div>
   <div style="text-align:center; margin-top:4px;">
     <button onclick="openAdminPrompt()" style="background:none; border:none; color:inherit; opacity:0.25; font-size:0.75em; cursor:pointer; padding:6px;">⚙ admin</button>
   </div>
@@ -783,7 +784,7 @@ const levels = [
   },
   {
     id: 12, type:"words", name: "Nivå 12: The Double-Decker Bus", meta: "17 glosor: tvåvåningsbuss, utsikt, sittplats...",
-    icon: "🚌", themeClass: "level-12", letterTiles: true,
+    icon: "🚌", themeClass: "level-12", letterTiles: true, typedAnswers: false,
     words: [
       {en:"two-storey bus", sv:["tvåvåningsbuss"]},
       {en:"travel", sv:["resa","åka"]},
@@ -1956,7 +1957,9 @@ function startLevel(levelId){
     order = shuffle(currentWords.map((w,i)=>i)).map(idx=>{
       if(tileWords.has(idx)) return {idx, mode:"tiles"};
       const r = Math.random();
-      let mode = r < 0.45 ? "mc" : (r < 0.55 ? "mc_rev" : "type");
+      const mode = lvl.typedAnswers === false
+        ? (r < 0.68 ? "mc" : "mc_rev")
+        : (r < 0.45 ? "mc" : (r < 0.55 ? "mc_rev" : "type"));
       return {idx, mode};
     });
   } else if(lvl.type === "reading"){
