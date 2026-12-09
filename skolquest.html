@@ -23,6 +23,7 @@
   v1.12 — 2026-12-09 — Matcha tre svenska och engelska ordpar på bussnivån.
   v1.13 — 2026-12-09 — Flaxa! ger två försök som belöning efter en färdig läxnivå.
   v1.14 — 2026-12-09 — Flaxa! ger åtta nya försök per färdig läxnivå.
+  v1.15 — 2026-12-09 — Dagens 6, glosrepetition, tänk före svaret och återkoppling med exempel.
 -->
 <style>
   :root{
@@ -684,7 +685,7 @@
       <div class="tile-game hidden" id="tileArea"></div>
       <div class="pair-game hidden" id="pairArea"></div>
 
-      <div class="feedback" id="feedback"></div>
+      <div class="feedback" id="feedback" aria-live="polite"></div>
       <div class="next-wrap">
         <button class="next-btn hidden" id="nextBtn" onclick="nextQuestion()">Nästa ➡️</button>
       </div>
@@ -697,6 +698,7 @@
       <h2 id="resultTitle">Bra jobbat!</h2>
       <div class="stars" id="resultStars"></div>
       <p id="resultText"></p>
+      <p id="reviewSummary" class="flappy-hint hidden"></p>
       <div class="flappy-reward hidden" id="flappyRewardResult">
         <strong id="flappyRewardTitle">🐦 Nya försök i Flaxa!</strong>
         <p id="flappyResultCount"></p>
@@ -708,7 +710,7 @@
 
   </div>
   <div class="noggin">Baserat på forskning om spaced retrieval &amp; aktiv återkallning (testing effect) — kortare, roliga övningspass ger bättre inlärning än att bara läsa listan.</div>
-  <div style="text-align:center; margin-top:8px; opacity:0.3; font-size:0.7em;">v1.14</div>
+  <div style="text-align:center; margin-top:8px; opacity:0.3; font-size:0.7em;">v1.15</div>
   <div style="text-align:center; margin-top:4px;">
     <button onclick="openAdminPrompt()" style="background:none; border:none; color:inherit; opacity:0.25; font-size:0.75em; cursor:pointer; padding:6px;">⚙ admin</button>
   </div>
@@ -1930,26 +1932,151 @@ function seededShuffle(arr, seed){
   return a;
 }
 
-function generateDailyWords(){
-  const wordLevels = levels.filter(l=>l.type === "words");
-  const allWords = wordLevels.flatMap(l=>l.words);
-  const seed = seedFromString("daily-" + todayStr());
-  return seededShuffle(allWords, seed).slice(0, 5);
+// ---------- WORD REVIEW ----------
+const WORD_REVIEW_KEY = 'laxaventyretWordReview_v1';
+const REVIEW_INTERVALS = [1,3,7,14,30];
+const REVIEW_EXAMPLES = new Map([
+  ["two-storey bus","We took a two-storey bus through London."],
+  ["travel","We travel by bus."],
+  ["view","There is a great view from the top."],
+  ["just as well known as","The red buses are just as well known as Big Ben."],
+  ["the royal family","The Royal family lives in Britain."],
+  ["since","I have lived here since June."],
+  ["the 1950's","London had red buses in the 1950s."],
+  ["the upper level","We sat on the upper level."],
+  ["entry","The entry is at the front of the bus."],
+  ["at the last moment","She got on the bus at the last moment."],
+  ["seat","I found a seat by the window."],
+  ["fare","I paid the bus fare."],
+  ["during rush hour","The bus is full during rush hour."],
+  ["even","Even the driver laughed."],
+  ["roof","The bus has a red roof."],
+  ["painted","The bus is painted red."],
+  ["built","The bus was built in London."]
+]);
+let wordReview = null;
+
+function wordReviewKey(w){ return (w.en+'|'+w.sv[0]).normalize('NFC').toLowerCase(); }
+function savedWordReviews(){
+  try{
+    const data=JSON.parse(localStorage.getItem(WORD_REVIEW_KEY)||'{}');
+    return data && typeof data==='object' && !Array.isArray(data) ? data : {};
+  }catch(e){ return {}; }
+}
+function reviewProfile(){
+  const p=savedWordReviews()['player:'+currentUser];
+  return p && typeof p==='object' && !Array.isArray(p)
+    ? {words:p.words && typeof p.words==='object' && !Array.isArray(p.words) ? p.words : {},lastLevel:p.lastLevel,dailyDone:p.dailyDone}
+    : {words:{}};
+}
+function storeReviewProfile(profile){
+  if(!currentUser) return;
+  try{
+    const all=savedWordReviews();
+    all['player:'+currentUser]=profile;
+    localStorage.setItem(WORD_REVIEW_KEY,JSON.stringify(all));
+  }catch(e){ /* practice still works when local storage is unavailable */ }
+}
+function reviewDate(offset){
+  const day=new Date();
+  day.setDate(day.getDate()+offset);
+  return day.getFullYear()+'-'+String(day.getMonth()+1).padStart(2,'0')+'-'+String(day.getDate()).padStart(2,'0');
+}
+function resetWordReview(enabled){
+  wordReview=enabled ? {profile:reviewProfile(),results:new Map(),retriesQueued:false} : null;
+}
+function rememberWordAnswer(idx,correct,mode){
+  if(!wordReview || order[current]?.reviewRetry || !currentWords[idx]) return;
+  const w=currentWords[idx], key=wordReviewKey(w);
+  if(wordReview.results.has(key)) return;
+  wordReview.results.set(key,{idx,correct,mode,at:current});
+  const profile=wordReview.profile, previous=profile.words[key];
+  const step=previous && Number.isInteger(previous.step)
+    ? Math.max(0,Math.min(REVIEW_INTERVALS.length-1,previous.step)) : -1;
+  if(!correct){
+    profile.words[key]={step:0,due:reviewDate(1),missed:true};
+  }else if(!previous || !previous.due || previous.due<=todayStr()){
+    const next=Math.min(REVIEW_INTERVALS.length-1,step+1);
+    profile.words[key]={step:next,due:reviewDate(REVIEW_INTERVALS[next]),missed:false};
+  }
+  if(currentLevelId!=='daily') profile.lastLevel=currentLevelId;
+  storeReviewProfile(profile);
+}
+function showWordSummary(){
+  const el=document.getElementById('reviewSummary');
+  el.classList.add('hidden');
+  if(!wordReview || !wordReview.results.size) return;
+  const records=[...wordReview.results.values()];
+  const right=records.filter(r=>r.correct).length;
+  el.textContent=right+' av '+records.length+' satt på första försöket. '+
+    (right<records.length?'Ord som var svåra kommer tillbaka snart.':'Orden kommer tillbaka med lite mellanrum.');
+  el.classList.remove('hidden');
+}
+function wordHelp(w){
+  const example=REVIEW_EXAMPLES.get(w.en.toLowerCase());
+  return 'Rätt svar: '+w.en+' = '+w.sv.join(' / ')+'.'+(example?' '+example:'');
+}
+function supportsReviewTiles(w){ return /^[a-z]{4,6}$/i.test(w.en); }
+function queueWordRetries(){
+  if(!wordReview || wordReview.retriesQueued) return;
+  wordReview.retriesQueued=true;
+  const end=order.length;
+  const missed=[...wordReview.results.values()].filter(r=>!r.correct && end-r.at>=3).slice(0,3);
+  order.push(...missed.map(r=>({
+    idx:r.idx,reviewRetry:true,
+    mode:r.mode==='mc' ? 'recall' : r.mode==='pairs' && supportsReviewTiles(currentWords[r.idx]) ? 'tiles' : 'mc'
+  })));
+}
+function renderThinkFirst(q,w,mcArea){
+  document.getElementById('wordLabel').textContent='Kommer du ihåg ordet?';
+  document.getElementById('wordText').textContent=w.sv.join(' / ');
+  mcArea.classList.remove('hidden');
+  const help=document.createElement('p');
+  help.className='flappy-hint';
+  help.textContent='Tänk på det engelska ordet, eller säg det för dig själv.';
+  const reveal=document.createElement('button');
+  reveal.type='button';
+  reveal.className='go-btn';
+  const tiles=supportsReviewTiles(w);
+  reveal.textContent=tiles?'Visa klossarna':'Visa alternativen';
+  reveal.onclick=()=>{
+    q.mode=tiles?'tiles':'mc_rev';
+    renderQuestion();
+    document.getElementById(tiles?'tileArea':'mcArea').querySelector('button')?.focus({preventScroll:true});
+  };
+  mcArea.append(help,reveal);
+}
+
+function generateDailyWords(profile=reviewProfile()){
+  const wordLevels=levels.filter(l=>l.type==='words');
+  const words=[...new Map(wordLevels.flatMap(l=>l.words).map(w=>[wordReviewKey(w),w])).values()];
+  const seed=seedFromString('daily-'+todayStr());
+  const byDay=seededShuffle(words,seed);
+  const today=todayStr();
+  const due=byDay.filter(w=>profile.words[wordReviewKey(w)]?.due<=today);
+  due.sort((a,b)=>{
+    const x=profile.words[wordReviewKey(a)],y=profile.words[wordReviewKey(b)];
+    return Number(!!y.missed)-Number(!!x.missed) || String(x.due).localeCompare(String(y.due));
+  });
+  const latest=wordLevels.find(l=>l.id===profile.lastLevel) || wordLevels[wordLevels.length-1];
+  const fresh=byDay.filter(w=>!profile.words[wordReviewKey(w)]);
+  const recent=seededShuffle((latest?.words || []).filter(w=>!profile.words[wordReviewKey(w)]),seed);
+  return [...new Map([...due,...recent,...fresh,...byDay].map(w=>[wordReviewKey(w),w])).values()].slice(0,6);
 }
 
 function renderDailyCard(){
   const wrap = document.getElementById('dailyChallengeWrap');
   if(!wrap) return;
   const today = todayStr();
-  const done = levelScores && levelScores.dailyChallenge && levelScores.dailyChallenge.date === today;
+  const done = reviewProfile().dailyDone === today || levelScores?.dailyChallenge?.date === today;
   const div = document.createElement('div');
   wrap.innerHTML = '';
   const card = document.createElement('div');
   card.className = 'daily-card' + (done ? ' done' : '');
   if(!done) card.onclick = startDailyChallenge;
   card.innerHTML = done
-    ? `<div class="icon">✅</div><div class="info"><div class="title">Dagens utmaning klar!</div><div class="sub">Kom tillbaka imorgon för en ny — och en ny bonus</div></div>`
-    : `<div class="icon">📅</div><div class="info"><div class="title">Dagens utmaning</div><div class="sub">5 blandade glosor — +100 Robux i bonus</div></div>`;
+    ? `<div class="icon">✅</div><div class="info"><div class="title">Dagens 6 är klara!</div><div class="sub">Nya ord att repetera nästa gång</div></div>`
+    : `<div class="icon">📅</div><div class="info"><div class="title">Dagens 6 glosor</div><div class="sub">Sex ord i din takt</div></div>`;
   wrap.appendChild(card);
 }
 
@@ -1957,11 +2084,12 @@ function startDailyChallenge(){
   roundFinished = false;
   currentLevelId = 'daily';
   currentLevelType = 'words';
-  currentWords = generateDailyWords();
-  order = currentWords.map((w,i)=>({idx:i, mode:'mc'}));
+  resetWordReview(true);
+  currentWords = generateDailyWords(wordReview.profile);
+  order = currentWords.map((w,i)=>({idx:i, mode:'recall'}));
   current = 0; score = 0; streak = 0;
   document.getElementById('bodyEl').className = 'level-5';
-  document.getElementById('subtitle').textContent = "Dagens utmaning";
+  document.getElementById('subtitle').textContent = "Dagens 6 glosor";
   document.getElementById('homeArea').classList.add('hidden');
   document.getElementById('resultArea').classList.add('hidden');
   document.getElementById('quizArea').classList.remove('hidden');
@@ -1970,17 +2098,22 @@ function startDailyChallenge(){
 }
 
 function finishDailyChallenge(){
-  const maxScore = order.length * 30;
+  const maxScore = order.filter(q=>!q.reviewRetry).length * 30;
   const pct = score / maxScore;
   const today = todayStr();
-  const already = levelScores.dailyChallenge && levelScores.dailyChallenge.date === today;
+  const already = wordReview?.profile.dailyDone === today || levelScores.dailyChallenge?.date === today;
   let bonus = 0;
   if(!already){
+    grantFlappyReward();
     bonus = 100;
     score += bonus;
     updateScore();
     addWallet(bonus);
     addSessionPoints(bonus);
+  }
+  if(wordReview){
+    wordReview.profile.dailyDone=today;
+    storeReviewProfile(wordReview.profile);
   }
   levelScores.dailyChallenge = {date: today, done:true, score: score};
   savePlayers();
@@ -1988,7 +2121,7 @@ function finishDailyChallenge(){
   checkBadges();
 
   let emoji, title, starCount;
-  if(pct >= 0.8){ emoji = "🏆📅"; title = "Dagens utmaning klar!"; starCount = 3; }
+  if(pct >= 0.8){ emoji = "🏆📅"; title = "Dagens 6 är klara!"; starCount = 3; }
   else if(pct >= 0.5){ emoji = "📅⭐"; title = "Bra kämpat idag!"; starCount = 2; }
   else { emoji = "📅🛠️"; title = "Imorgon kör vi igen!"; starCount = 1; }
   const text = already
@@ -2023,6 +2156,7 @@ function startLevel(levelId){
   roundFinished = false;
   currentLevelId = levelId;
   currentLevelType = lvl.type;
+  resetWordReview(lvl.type === "words");
   document.getElementById('bodyEl').className = lvl.themeClass;
   document.getElementById('subtitle').textContent = lvl.name;
 
@@ -2068,8 +2202,12 @@ function updateScore(){ document.getElementById('score').textContent = score; }
 
 function updateQuestionProgress(){
   const total = order.length;
-  document.getElementById('qcounter').textContent = `Fråga ${current+1} / ${total}`;
-  document.getElementById('progress').style.width = `${(current/total)*100}%`;
+  const question = order[current];
+  const base = order.filter(q=>!q.reviewRetry).length;
+  document.getElementById('qcounter').textContent = question?.reviewRetry
+    ? 'Repris '+(current-base+1)+' / '+(total-base)
+    : 'Fråga '+(current+1)+' / '+base;
+  document.getElementById('progress').style.width = ((current/total)*100)+'%';
 }
 
 function renderQuestion(){
@@ -2248,11 +2386,14 @@ function renderPairRound(q, area){
       streak = 0;
       document.getElementById('streakBox').textContent = '';
       fb.className = 'feedback bad';
-      fb.textContent = 'Inte det paret. Prova igen!';
+      const idx = first.side==='en' ? first.id : id;
+      rememberWordAnswer(idx,false,'pairs');
+      fb.textContent = 'Inte det paret. '+wordHelp(currentWords[idx]);
       return;
     }
 
     matched.add(id);
+    rememberWordAnswer(id,true,'pairs');
     [first.button, button].forEach(b=>{
       b.disabled = true;
       b.classList.add('matched');
@@ -2429,16 +2570,17 @@ function renderTileQuestion(w){
     if(answered || slots.includes(null)) return;
     const answer = slots.map(id=>letters[id]).join('');
     const correct = answer === w.en.toLowerCase();
+    rememberWordAnswer(order[current].idx,correct,'tiles');
     if(!correct && retry){
       retry = false;
       const feedback = document.getElementById('feedback');
-      feedback.textContent = 'Nästan! Flytta klossarna och försök en gång till.';
+      feedback.textContent = wordHelp(w)+' Bygg ordet en gång till.';
       feedback.className = 'feedback bad';
       return;
     }
     answered = true;
     if(correct) onCorrect();
-    else onWrong(w.en);
+    else onWrong(w.en,w);
     paint();
     const next = document.getElementById('nextBtn');
     next.classList.remove('hidden');
@@ -2452,6 +2594,7 @@ function renderTileQuestion(w){
 
 function renderWordQuestion(q, mcArea, typeArea){
   const w = currentWords[q.idx];
+  if(q.mode === "recall") { renderThinkFirst(q, w, mcArea); return; }
   if(q.mode === "tiles") { renderTileQuestion(w); return; }
   currentSpeakWord = w.en;
   document.getElementById('speakBtn').classList.remove('hidden');
@@ -2583,8 +2726,12 @@ function selectOption(btn, chosen, correct){
     if(String(b.textContent) === String(correct)) b.classList.add('correct');
     b.disabled = true;
   });
-  if(String(chosen) === String(correct)) onCorrect();
-  else { btn.classList.add('wrong'); onWrong(correct); }
+  const q = order[current];
+  const word = currentLevelType === 'words' ? currentWords[q.idx] : null;
+  const right = String(chosen) === String(correct);
+  if(word) rememberWordAnswer(q.idx,right,q.mode);
+  if(right) onCorrect();
+  else { btn.classList.add('wrong'); onWrong(correct,word); }
   document.getElementById('nextBtn').classList.remove('hidden');
 }
 
@@ -2595,12 +2742,22 @@ function checkTyped(){
   const answers = JSON.parse(input.dataset.answers).map(a=>a.toLowerCase());
   answered = true;
   input.disabled = true;
-  if(answers.includes(val)) onCorrect();
-  else onWrong(input.dataset.display);
+  const q=order[current];
+  const word = currentLevelType === 'words' ? currentWords[q.idx] : null;
+  const right=answers.includes(val);
+  if(word) rememberWordAnswer(q.idx,right,q.mode);
+  if(right) onCorrect();
+  else onWrong(input.dataset.display,word);
   document.getElementById('nextBtn').classList.remove('hidden');
 }
 
 function onCorrect(){
+  if(order[current]?.reviewRetry){
+    const fb=document.getElementById('feedback');
+    fb.className='feedback ok';
+    fb.textContent='✅ Nu satt den!';
+    return;
+  }
   streak++;
   const bonus = 10 + Math.min(streak*2, 20);
   score += bonus;
@@ -2615,17 +2772,19 @@ function onCorrect(){
   document.getElementById('streakBox').textContent = streak >= 2 ? `Streak: ${streak} i rad! 🔥` : '';
 }
 
-function onWrong(correctAnswer){
-  streak = 0;
+function onWrong(correctAnswer,word){
+  if(!order[current]?.reviewRetry) streak = 0;
   playSweep(260, 140, 0.22, 'sine', 0, 0.1);
   const fb = document.getElementById('feedback');
-  fb.textContent = `❌ Rätt svar: ${correctAnswer}`;
+  fb.textContent = word ? wordHelp(word) : '❌ Rätt svar: '+correctAnswer;
   fb.className = 'feedback bad';
   document.getElementById('streakBox').textContent = '';
 }
 
 function nextQuestion(){
+  if(roundFinished) return;
   current++;
+  if(current >= order.length) queueWordRetries();
   if(current >= order.length) finishLevel();
   else renderQuestion();
 }
@@ -2634,6 +2793,7 @@ function finishLevel(){
   if(roundFinished || !order.length || current < order.length) return;
   roundFinished = true;
   document.getElementById('flappyRewardResult').classList.add('hidden');
+  showWordSummary();
   document.getElementById('progress').style.width = '100%';
   document.getElementById('quizArea').classList.add('hidden');
   const resultArea = document.getElementById('resultArea');
@@ -2644,18 +2804,13 @@ function finishLevel(){
     return;
   }
 
-  const maxScore = order.length * 30;
+  const maxScore = order.filter(q=>!q.reviewRetry).length * 30;
   const pct = score / maxScore;
   const prev = levelScores[currentLevelId];
   const best = prev ? Math.max(prev.best, score) : score;
   const plays = prev ? (prev.plays || 0) + 1 : 1;
   levelScores[currentLevelId] = {last: score, best: best, max: maxScore, plays: plays};
-  const reward = loadFlappyReward();
-  reward.earned += FLAPPY_ATTEMPTS_PER_HOMEWORK;
-  document.getElementById('flappyRewardTitle').textContent = '🐦 +' + FLAPPY_ATTEMPTS_PER_HOMEWORK + ' försök i Flaxa!';
-  levelScores.flappyReward = reward;
-  document.getElementById('flappyResultCount').textContent = flappyAttempts() + ' försök kvar totalt.';
-  document.getElementById('flappyRewardResult').classList.remove('hidden');
+  grantFlappyReward();
   savePlayers();
   if(window.fbSavePlayerScores) window.fbSavePlayerScores(currentUser, levelScores);
   checkBadges();
@@ -2713,6 +2868,15 @@ function refreshFlappyControls(){
   start.textContent = flappyRun ? 'Försök igen' : 'Starta ett försök';
   start.classList.toggle('hidden',running || !attempts);
   document.getElementById('flappyFlap').classList.toggle('hidden',!running);
+}
+
+function grantFlappyReward(){
+  const reward = loadFlappyReward();
+  reward.earned += FLAPPY_ATTEMPTS_PER_HOMEWORK;
+  document.getElementById('flappyRewardTitle').textContent = '🐦 +' + FLAPPY_ATTEMPTS_PER_HOMEWORK + ' försök i Flaxa!';
+  levelScores.flappyReward = reward;
+  document.getElementById('flappyResultCount').textContent = flappyAttempts() + ' försök kvar totalt.';
+  document.getElementById('flappyRewardResult').classList.remove('hidden');
 }
 
 function openFlappy(){
