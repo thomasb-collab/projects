@@ -20,6 +20,7 @@
   v1.9 — 2026-12-09 — Nivå 12: The Double-Decker Bus, 17 nya engelska glosor.
   v1.10 — 2026-12-09 — Fyra stavningsfrågor med bokstavsklossar på bussnivån och åtta nya figurer i butiken.
   v1.11 — 2026-12-09 — Bussnivån spelas med flervalsfrågor och bokstavsklossar, utan tangentbord.
+  v1.12 — 2026-12-09 — Matcha tre svenska och engelska ordpar på bussnivån.
 -->
 <style>
   :root{
@@ -416,6 +417,19 @@
   .tile-actions{display:flex; flex-wrap:wrap; justify-content:center; gap:8px; margin-top:10px;}
   .tile-actions .go-btn{width:auto;}
   .tile-actions button:disabled{opacity:.55;}
+  .pair-game{text-align:center;}
+  .pair-progress{margin:0 0 12px; font-size:0.93rem; font-weight:700; color:#fde68a;}
+  .pair-grid{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px;}
+  .pair-column{display:flex; flex-direction:column; gap:7px; min-width:0;}
+  .pair-heading{font-size:0.82rem; font-weight:800; letter-spacing:0.03em; color:#e7eaff;}
+  .pair-card{
+    width:100%; min-height:54px; padding:8px; border:2px solid #49589e; border-radius:12px;
+    background:#202a59; color:var(--text); font:700 0.96rem/1.2 'Segoe UI', sans-serif;
+    overflow-wrap:anywhere; cursor:pointer; touch-action:manipulation;
+  }
+  .pair-card:focus-visible{outline:2px solid white; outline-offset:2px;}
+  .pair-card[aria-pressed="true"]{border-color:#fbbf24; background:#4a361d;}
+  .pair-card.matched{cursor:default; border-color:#4bcaa0; background:#164239; color:#d5ffec;}
   .hidden{display:none;}
   .result{text-align:center;}
   .result .big{font-size:2.6em; margin:10px 0;}
@@ -625,6 +639,7 @@
       </div>
 
       <div class="tile-game hidden" id="tileArea"></div>
+      <div class="pair-game hidden" id="pairArea"></div>
 
       <div class="feedback" id="feedback"></div>
       <div class="next-wrap">
@@ -645,7 +660,7 @@
 
   </div>
   <div class="noggin">Baserat på forskning om spaced retrieval &amp; aktiv återkallning (testing effect) — kortare, roliga övningspass ger bättre inlärning än att bara läsa listan.</div>
-  <div style="text-align:center; margin-top:8px; opacity:0.3; font-size:0.7em;">v1.11</div>
+  <div style="text-align:center; margin-top:8px; opacity:0.3; font-size:0.7em;">v1.12</div>
   <div style="text-align:center; margin-top:4px;">
     <button onclick="openAdminPrompt()" style="background:none; border:none; color:inherit; opacity:0.25; font-size:0.75em; cursor:pointer; padding:6px;">⚙ admin</button>
   </div>
@@ -784,7 +799,7 @@ const levels = [
   },
   {
     id: 12, type:"words", name: "Nivå 12: The Double-Decker Bus", meta: "17 glosor: tvåvåningsbuss, utsikt, sittplats...",
-    icon: "🚌", themeClass: "level-12", letterTiles: true, typedAnswers: false,
+    icon: "🚌", themeClass: "level-12", letterTiles: true, typedAnswers: false, pairMatching: true,
     words: [
       {en:"two-storey bus", sv:["tvåvåningsbuss"]},
       {en:"travel", sv:["resa","åka"]},
@@ -1962,6 +1977,7 @@ function startLevel(levelId){
         : (r < 0.45 ? "mc" : (r < 0.55 ? "mc_rev" : "type"));
       return {idx, mode};
     });
+    if(lvl.pairMatching) order = withPairRound(order);
   } else if(lvl.type === "reading"){
     currentReadingPages = lvl.pages;
     order = currentReadingPages.map((p,i)=>({idx:i}));
@@ -1990,11 +2006,15 @@ function startLevel(levelId){
 
 function updateScore(){ document.getElementById('score').textContent = score; }
 
-function renderQuestion(){
-  answered = false;
+function updateQuestionProgress(){
   const total = order.length;
   document.getElementById('qcounter').textContent = `Fråga ${current+1} / ${total}`;
   document.getElementById('progress').style.width = `${(current/total)*100}%`;
+}
+
+function renderQuestion(){
+  answered = false;
+  updateQuestionProgress();
   document.getElementById('feedback').textContent = '';
   document.getElementById('feedback').className = 'feedback';
   document.getElementById('nextBtn').classList.add('hidden');
@@ -2008,6 +2028,9 @@ function renderQuestion(){
   const tileArea = document.getElementById('tileArea');
   tileArea.classList.add('hidden');
   tileArea.replaceChildren();
+  const pairArea = document.getElementById('pairArea');
+  pairArea.classList.add('hidden');
+  pairArea.replaceChildren();
   mcArea.innerHTML = '';
   typeArea.classList.add('hidden');
   mcArea.classList.add('hidden');
@@ -2021,6 +2044,8 @@ function renderQuestion(){
     renderReadingPage(q);
   } else if(currentLevelType === "concepts"){
     renderConceptQuestion(q, mcArea, typeArea);
+  } else if(q.mode === "pairs"){
+    renderPairRound(q, pairArea);
   } else {
     renderWordQuestion(q, mcArea, typeArea);
   }
@@ -2112,6 +2137,104 @@ function selectReadingOption(btn, chosenIdx, correctIdx){
     fb.textContent = "❌ Nästan! Testa ett annat svar.";
     fb.className = 'feedback bad';
   }
+}
+
+function withPairRound(questions){
+  const pairWords = questions.filter(q=>q.mode !== "tiles").slice(0,3).map(q=>q.idx);
+  if(pairWords.length < 3) return questions;
+  const chosen = new Set(pairWords);
+  const remaining = questions.filter(q=>!chosen.has(q.idx));
+  // Three consecutive entries share one board, so each word still counts as a question.
+  remaining.splice(4, 0, ...pairWords.map(idx=>({idx, mode:"pairs", pairWords})));
+  return remaining;
+}
+
+function renderPairRound(q, area){
+  document.getElementById('wordLabel').textContent = '🧩 Para ihop korten';
+  document.getElementById('wordText').textContent = 'Välj ett kort från varje språk';
+  const create = (tag, cls, label) => {
+    const node = document.createElement(tag);
+    node.className = cls;
+    if(label) node.textContent = label;
+    return node;
+  };
+  const status = create('div', 'pair-progress');
+  status.setAttribute('role', 'status');
+  const grid = create('div', 'pair-grid');
+  const matched = new Set();
+  const buttons = [];
+  let selected = null;
+
+  function showCount(){
+    status.textContent = matched.size + ' av ' + q.pairWords.length + ' par hittade';
+  }
+  function press(id, side, button){
+    if(answered || matched.has(id)) return;
+    const fb = document.getElementById('feedback');
+    if(!selected || selected.side === side){
+      const wasSelected = selected && selected.button === button;
+      if(selected) selected.button.setAttribute('aria-pressed', 'false');
+      selected = wasSelected ? null : {id, side, button};
+      if(selected) button.setAttribute('aria-pressed', 'true');
+      fb.className = 'feedback';
+      fb.textContent = '';
+      return;
+    }
+
+    const first = selected;
+    first.button.setAttribute('aria-pressed', 'false');
+    selected = null;
+    if(first.id !== id){
+      streak = 0;
+      document.getElementById('streakBox').textContent = '';
+      fb.className = 'feedback bad';
+      fb.textContent = 'Inte det paret. Prova igen!';
+      return;
+    }
+
+    matched.add(id);
+    [first.button, button].forEach(b=>{
+      b.disabled = true;
+      b.classList.add('matched');
+      b.textContent = '✓ ' + b.textContent;
+    });
+    onCorrect();
+    showCount();
+    if(matched.size < q.pairWords.length){
+      current++;
+      updateQuestionProgress();
+      const nextEnglish = buttons.find(item=>item.side === 'en' && !item.button.disabled);
+      if(nextEnglish) nextEnglish.button.focus({preventScroll:true});
+    } else {
+      answered = true;
+      const next = document.getElementById('nextBtn');
+      next.classList.remove('hidden');
+      next.focus({preventScroll:true});
+    }
+  }
+
+  const english = shuffle(q.pairWords);
+  const swedish = shuffle(q.pairWords);
+  if(english.every((id,i)=>id === swedish[i])) swedish.push(swedish.shift());
+  for(const [side, title, words] of [['en','Engelska',english], ['sv','Svenska',swedish]]){
+    const column = create('div', 'pair-column');
+    column.setAttribute('role', 'group');
+    column.setAttribute('aria-label', title);
+    column.appendChild(create('div', 'pair-heading', title));
+    words.forEach(id=>{
+      const w = currentWords[id];
+      const button = create('button', 'pair-card', side === 'en' ? w.en : w.sv.join(' / '));
+      button.type = 'button';
+      button.setAttribute('aria-pressed', 'false');
+      button.onclick = () => press(id, side, button);
+      buttons.push({side, button});
+      column.appendChild(button);
+    });
+    grid.appendChild(column);
+  }
+  showCount();
+  area.append(status, grid);
+  area.classList.remove('hidden');
 }
 
 function chooseTileWords(words){
