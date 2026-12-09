@@ -17,6 +17,7 @@
   v1.6 — 2026-10-12 — New "Geografi" section: Nivå 9, begrepp inför provet 16/10 (jordglob, kompass, latitud, ekvatorn...).
   v1.7 — 2026-11-23 — Nivå 10: Shopping in London, 13 nya engelska glosor.
   v1.8 — 2026-11-23 — Nivå 11: Bläckfiskens hemlighet, svensk läsförståelse med egna svar och ledtrådar.
+  v1.9 — 2026-12-09 — Nivå 12: The Double-Decker Bus, 17 nya engelska glosor.
 -->
 <style>
   :root{
@@ -38,6 +39,7 @@
   body.level-9{ --accent:#34d399; --accent2:#f59e0b; }
   body.level-10{ --accent:#f472b6; --accent2:#facc15; }
   body.level-11{ --accent:#38bdf8; --accent2:#2dd4bf; }
+  body.level-12{ --accent:#fb7185; --accent2:#fbbf24; }
   *{box-sizing:border-box;}
   html{-webkit-text-size-adjust:100%;}
   body{
@@ -621,7 +623,7 @@
 
   </div>
   <div class="noggin">Baserat på forskning om spaced retrieval &amp; aktiv återkallning (testing effect) — kortare, roliga övningspass ger bättre inlärning än att bara läsa listan.</div>
-  <div style="text-align:center; margin-top:8px; opacity:0.3; font-size:0.7em;">v1.8</div>
+  <div style="text-align:center; margin-top:8px; opacity:0.3; font-size:0.7em;">v1.9</div>
   <div style="text-align:center; margin-top:4px;">
     <button onclick="openAdminPrompt()" style="background:none; border:none; color:inherit; opacity:0.25; font-size:0.75em; cursor:pointer; padding:6px;">⚙ admin</button>
   </div>
@@ -696,7 +698,7 @@
 
 <script>
 // ---------- LEVEL DATA ----------
-// Word levels: sv can be a single string or array of accepted alternatives
+// Word levels: sv lists accepted Swedish translations; enAlt can add spelling variants.
 const levels = [
   {
     id: 1, type:"words", name: "Nivå 1: v38", meta: "år, väg, halsband, jaga...",
@@ -756,6 +758,29 @@ const levels = [
       {en:"cheap", sv:["billig"]},
       {en:"leather goods", sv:["lädervaror"]},
       {en:"handmade jewellery", sv:["handgjorda smycken"]}
+    ]
+  },
+  {
+    id: 12, type:"words", name: "Nivå 12: The Double-Decker Bus", meta: "17 glosor: tvåvåningsbuss, utsikt, sittplats...",
+    icon: "🚌", themeClass: "level-12",
+    words: [
+      {en:"two-storey bus", sv:["tvåvåningsbuss"]},
+      {en:"travel", sv:["resa","åka"]},
+      {en:"view", sv:["utsikt"]},
+      {en:"just as well known as", sv:["lika känd som"]},
+      {en:"the Royal family", sv:["kungliga familjen"]},
+      {en:"since", sv:["sedan"]},
+      {en:"the 1950's", sv:["1950-talet"], enAlt:["the 1950s","the 1950’s"]},
+      {en:"the upper level", sv:["övervåning"]},
+      {en:"entry", sv:["ingång"]},
+      {en:"at the last moment", sv:["i sista ögonblicket"]},
+      {en:"seat", sv:["sittplats"]},
+      {en:"fare", sv:["avgift","biljett"]},
+      {en:"during rush hour", sv:["under rusningstiden"]},
+      {en:"even", sv:["till och med"]},
+      {en:"roof", sv:["tak"]},
+      {en:"painted", sv:["målad"]},
+      {en:"built", sv:["byggd"]}
     ]
   },
   {
@@ -2079,7 +2104,7 @@ function renderWordQuestion(q, mcArea, typeArea){
     } else {
       document.getElementById('wordLabel').textContent = "Skriv den engelska glosan för:";
       document.getElementById('wordText').textContent = w.sv.join(" / ");
-      input.dataset.answers = JSON.stringify([w.en]);
+      input.dataset.answers = JSON.stringify([w.en, ...(w.enAlt || [])]);
       input.dataset.display = w.en;
     }
     setTimeout(()=>input.focus(), 50);
