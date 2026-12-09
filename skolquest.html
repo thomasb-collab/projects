@@ -18,6 +18,7 @@
   v1.7 — 2026-11-23 — Nivå 10: Shopping in London, 13 nya engelska glosor.
   v1.8 — 2026-11-23 — Nivå 11: Bläckfiskens hemlighet, svensk läsförståelse med egna svar och ledtrådar.
   v1.9 — 2026-12-09 — Nivå 12: The Double-Decker Bus, 17 nya engelska glosor.
+  v1.10 — 2026-12-09 — Fyra stavningsfrågor med bokstavsklossar på bussnivån och åtta nya figurer i butiken.
 -->
 <style>
   :root{
@@ -395,6 +396,25 @@
   .feedback.ok{color:var(--accent2);}
   .feedback.bad{color:var(--danger);}
   .next-wrap{text-align:center; margin-top:16px;}
+  .tile-game{text-align:center; font-size:0.95rem;}
+  .tile-game p{margin:0 0 10px;}
+  .tile-row{display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:4px; padding:6px 0;}
+  .tile-bank{min-height:60px;}
+  .letter-tile{
+    width:clamp(38px, 12vw, 48px); height:46px; border:0; border-radius:9px;
+    background:#fbbf24; color:#1e1b14; font:800 1.3rem/1 'Segoe UI', sans-serif;
+    box-shadow:0 3px 0 #b66b17; cursor:grab; touch-action:none; user-select:none;
+    -webkit-user-select:none; display:inline-grid; place-items:center;
+  }
+  .letter-tile:active{cursor:grabbing;}
+  .letter-tile:focus-visible{outline:2px solid white; outline-offset:2px;}
+  .letter-tile:disabled{cursor:default;}
+  .tile-slot{background:#242d54; color:#cfd9ef; border:2px dashed #8290b6; box-shadow:none;}
+  button.tile-slot{background:#fde68a; color:#1e1b14; border:0; box-shadow:0 3px 0 #bf8b30;}
+  .tile-ghost{position:fixed; z-index:9999; transform:translate(-50%,-50%); pointer-events:none; opacity:.9;}
+  .tile-actions{display:flex; flex-wrap:wrap; justify-content:center; gap:8px; margin-top:10px;}
+  .tile-actions .go-btn{width:auto;}
+  .tile-actions button:disabled{opacity:.55;}
   .hidden{display:none;}
   .result{text-align:center;}
   .result .big{font-size:2.6em; margin:10px 0;}
@@ -501,7 +521,6 @@
         <div class="num" id="walletBalance">0</div>
         <div class="lbl">Robux i plånboken</div>
       </div>
-      <div class="section-lbl" style="margin-top:0;">Köp nya avatarer</div>
       <div id="shopList"></div>
     </div>
 
@@ -604,6 +623,8 @@
         </div>
       </div>
 
+      <div class="tile-game hidden" id="tileArea"></div>
+
       <div class="feedback" id="feedback"></div>
       <div class="next-wrap">
         <button class="next-btn hidden" id="nextBtn" onclick="nextQuestion()">Nästa ➡️</button>
@@ -623,7 +644,7 @@
 
   </div>
   <div class="noggin">Baserat på forskning om spaced retrieval &amp; aktiv återkallning (testing effect) — kortare, roliga övningspass ger bättre inlärning än att bara läsa listan.</div>
-  <div style="text-align:center; margin-top:8px; opacity:0.3; font-size:0.7em;">v1.9</div>
+  <div style="text-align:center; margin-top:8px; opacity:0.3; font-size:0.7em;">v1.10</div>
   <div style="text-align:center; margin-top:4px;">
     <button onclick="openAdminPrompt()" style="background:none; border:none; color:inherit; opacity:0.25; font-size:0.75em; cursor:pointer; padding:6px;">⚙ admin</button>
   </div>
@@ -762,7 +783,7 @@ const levels = [
   },
   {
     id: 12, type:"words", name: "Nivå 12: The Double-Decker Bus", meta: "17 glosor: tvåvåningsbuss, utsikt, sittplats...",
-    icon: "🚌", themeClass: "level-12",
+    icon: "🚌", themeClass: "level-12", letterTiles: true,
     words: [
       {en:"two-storey bus", sv:["tvåvåningsbuss"]},
       {en:"travel", sv:["resa","åka"]},
@@ -1473,14 +1494,25 @@ function renderLeaderboard(){
 }
 
 // ---------- SHOP ----------
-const SHOP_AVATARS = [
-  {emoji:"🐸", price:50},
-  {emoji:"🦖", price:80},
-  {emoji:"🐠", price:80},
-  {emoji:"🍕", price:120},
-  {emoji:"👻", price:150},
-  {emoji:"🤠", price:200}
+const NEW_SHOP_AVATARS = [
+  {emoji:"🐙", name:"Bläckfisken", price:45},
+  {emoji:"🚌", name:"Londonbussen", price:55},
+  {emoji:"🛹", name:"Skateboarden", price:70},
+  {emoji:"🐺", name:"Vargen", price:95},
+  {emoji:"🧑‍🚀", name:"Astronauten", price:115},
+  {emoji:"👽", name:"Utomjordingen", price:135},
+  {emoji:"🗿", name:"Stengubben", price:160},
+  {emoji:"🦈", name:"Hajen", price:180}
 ];
+const CLASSIC_SHOP_AVATARS = [
+  {emoji:"🐸", name:"Grodan", price:50},
+  {emoji:"🦖", name:"T-rex", price:80},
+  {emoji:"🐠", name:"Fisken", price:80},
+  {emoji:"🍕", name:"Pizzan", price:120},
+  {emoji:"👻", name:"Spöket", price:150},
+  {emoji:"🤠", name:"Cowboyen", price:200}
+];
+const SHOP_AVATARS = [...NEW_SHOP_AVATARS, ...CLASSIC_SHOP_AVATARS];
 
 function goShop(){
   document.getElementById('nameArea').classList.add('hidden');
@@ -1503,36 +1535,47 @@ function renderShop(){
   document.getElementById('walletBalance').textContent = wallet;
   const owned = (levelScores && levelScores.unlockedAvatars) || [];
   const list = document.getElementById('shopList');
-  list.innerHTML = '';
-  SHOP_AVATARS.forEach(item=>{
-    const isOwned = owned.includes(item.emoji);
-    const isSelected = levelScores && levelScores.avatar === item.emoji;
-    const div = document.createElement('div');
-    div.className = 'shop-item';
-    let btnHtml;
-    if(isSelected){
-      btnHtml = `<button class="owned" disabled>Vald</button>`;
-    } else if(isOwned){
-      btnHtml = `<button onclick="selectOwnedAvatar('${item.emoji}')">Välj</button>`;
-    } else {
-      const canAfford = wallet >= item.price;
-      btnHtml = `<button ${canAfford ? '' : 'disabled'} onclick="buyAvatar('${item.emoji}', ${item.price})">Köp</button>`;
-    }
-    div.innerHTML = `
-      <div class="emoji">${item.emoji}</div>
-      <div class="info">
-        <div>${isOwned ? 'Upplåst' : `Kostar ${item.price} 🪙`}</div>
-      </div>
-      ${btnHtml}
-    `;
-    list.appendChild(div);
+  list.replaceChildren();
+  [["Nytt i butiken", NEW_SHOP_AVATARS], ["Klassiker", CLASSIC_SHOP_AVATARS]].forEach(([title,items])=>{
+    const heading = document.createElement('h2');
+    heading.className = 'section-lbl';
+    heading.textContent = title;
+    list.appendChild(heading);
+    items.forEach(item=>{
+      const isOwned = owned.includes(item.emoji);
+      const isSelected = levelScores && levelScores.avatar === item.emoji;
+      const div = document.createElement('div');
+      div.className = 'shop-item';
+      const emoji = document.createElement('div');
+      emoji.className = 'emoji';
+      emoji.textContent = item.emoji;
+      emoji.setAttribute('aria-hidden', 'true');
+      const info = document.createElement('div');
+      info.className = 'info';
+      const name = document.createElement('strong');
+      name.textContent = item.name;
+      const price = document.createElement('div');
+      price.className = 'price';
+      price.textContent = isOwned ? 'Upplåst' : item.price + ' 🪙';
+      info.append(name, price);
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = isSelected ? 'Vald' : isOwned ? 'Välj' : 'Köp';
+      button.setAttribute('aria-label', button.textContent + ' ' + item.name);
+      button.disabled = isSelected || (!isOwned && wallet < item.price);
+      if(isSelected) button.className = 'owned';
+      button.onclick = () => isOwned ? selectOwnedAvatar(item.emoji) : buyAvatar(item.emoji);
+      div.append(emoji, info, button);
+      list.appendChild(div);
+    });
   });
 }
 
-function buyAvatar(emoji, price){
+function buyAvatar(emoji){
+  const item = SHOP_AVATARS.find(avatar=>avatar.emoji === emoji);
   const wallet = levelScores.wallet || 0;
-  if(wallet < price) return;
-  levelScores.wallet = wallet - price;
+  if(!item || wallet < item.price || (levelScores.unlockedAvatars || []).includes(emoji)) return;
+  levelScores.wallet = wallet - item.price;
   if(!levelScores.unlockedAvatars) levelScores.unlockedAvatars = [];
   levelScores.unlockedAvatars.push(emoji);
   levelScores.avatar = emoji;
@@ -1909,7 +1952,9 @@ function startLevel(levelId){
 
   if(lvl.type === "words"){
     currentWords = lvl.words;
+    const tileWords = lvl.letterTiles ? chooseTileWords(currentWords) : new Set();
     order = shuffle(currentWords.map((w,i)=>i)).map(idx=>{
+      if(tileWords.has(idx)) return {idx, mode:"tiles"};
       const r = Math.random();
       let mode = r < 0.45 ? "mc" : (r < 0.55 ? "mc_rev" : "type");
       return {idx, mode};
@@ -1957,6 +2002,9 @@ function renderQuestion(){
   const typeArea = document.getElementById('typeArea');
   const storyArea = document.getElementById('storyArea');
   const wordBox = document.getElementById('wordBox');
+  const tileArea = document.getElementById('tileArea');
+  tileArea.classList.add('hidden');
+  tileArea.replaceChildren();
   mcArea.innerHTML = '';
   typeArea.classList.add('hidden');
   mcArea.classList.add('hidden');
@@ -2063,8 +2111,162 @@ function selectReadingOption(btn, chosenIdx, correctIdx){
   }
 }
 
+function chooseTileWords(words){
+  const shortWords = words.map((w,i)=>i).filter(i=>/^[a-z]{4,6}$/i.test(words[i].en));
+  // Keep the example "built" in each round; vary the other short words.
+  const example = shortWords.find(i=>words[i].en === "built");
+  const mixed = shuffle(shortWords.filter(i=>i !== example));
+  return new Set(example === undefined ? mixed.slice(0,4) : [example, ...mixed.slice(0,3)]);
+}
+
+function renderTileQuestion(w){
+  const area = document.getElementById('tileArea');
+  const letters = shuffle([...w.en.toLowerCase()]);
+  if(letters.join('') === w.en.toLowerCase()) letters.push(letters.shift());
+  const slots = Array(letters.length).fill(null);
+  const el = (tag, cls, label) => {
+    const node = document.createElement(tag);
+    if(cls) node.className = cls;
+    if(label) node.textContent = label;
+    if(tag === 'button') node.type = 'button';
+    return node;
+  };
+  document.getElementById('wordLabel').textContent = '🧱 Bygg glosan på engelska:';
+  document.getElementById('wordText').textContent = w.sv.join(' / ');
+  const hint = el('p', '', 'Dra klossarna till rätt plats eller tryck på dem i ordning.');
+  const bank = el('div', 'tile-row tile-bank');
+  const row = el('div', 'tile-row');
+  bank.setAttribute('role', 'group');
+  bank.setAttribute('aria-label', 'Bokstäver att använda');
+  row.setAttribute('role', 'group');
+  row.setAttribute('aria-label', 'Ditt ord');
+  const actions = el('div', 'tile-actions');
+  const reset = el('button', 'backbtn', 'Börja om');
+  const check = el('button', 'go-btn', 'Kolla!');
+
+  let drag = null;
+  let retry = true;
+  function clearFeedback(){
+    const feedback = document.getElementById('feedback');
+    feedback.textContent = '';
+    feedback.className = 'feedback';
+  }
+  function place(id, target){
+    if(answered || target === -1) return;
+    const from = slots.indexOf(id);
+    if(from === target) return;
+    const previous = slots[target];
+    slots[target] = id;
+    if(from !== -1) slots[from] = previous;
+    clearFeedback();
+    paint();
+  }
+  function remove(id){
+    const from = slots.indexOf(id);
+    if(!answered && from !== -1){
+      slots[from] = null;
+      clearFeedback();
+      paint();
+    }
+  }
+  function moveGhost(event){
+    drag.ghost.style.left = event.clientX + 'px';
+    drag.ghost.style.top = event.clientY + 'px';
+  }
+  function block(id, position = -1){
+    const placed = position !== -1;
+    const letter = letters[id].toUpperCase();
+    const btn = el('button', placed ? 'letter-tile tile-slot' : 'letter-tile', letter);
+    btn.dataset.tileId = String(id);
+    if(placed) btn.dataset.tileSlot = String(position);
+    btn.setAttribute('aria-label', placed ? 'Plats ' + (position + 1) + ': ' + letter + ', tryck för att ta bort' : 'Bokstav ' + letter);
+    btn.disabled = answered;
+
+    let dragged = false;
+    btn.addEventListener('click', event=>{
+      if(answered || (dragged && event.detail !== 0)) return;
+      if(placed) remove(id);
+      else {
+        const open = slots.indexOf(null);
+        if(open === -1) return;
+        place(id, open);
+      }
+      if(event.detail === 0) (bank.querySelector('button') || check).focus({preventScroll:true});
+    });
+    btn.addEventListener('pointerdown', event=>{
+      if(answered || drag || !event.isPrimary || event.button !== 0) return;
+      dragged = false;
+      drag = {id:event.pointerId, x:event.clientX, y:event.clientY, ghost:null};
+      btn.setPointerCapture(event.pointerId);
+    });
+    btn.addEventListener('pointermove', event=>{
+      if(!drag || drag.id !== event.pointerId) return;
+      if(!drag.ghost && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) >= 6){
+        dragged = true;
+        drag.ghost = el('span', 'letter-tile tile-ghost', letter);
+        drag.ghost.setAttribute('aria-hidden', 'true');
+        document.body.appendChild(drag.ghost);
+      }
+      if(drag.ghost) moveGhost(event);
+    });
+    function endDrag(event, dropped){
+      if(!drag || drag.id !== event.pointerId) return;
+      const ghost = drag.ghost;
+      drag = null;
+      if(!ghost) return;
+      ghost.remove();
+      if(!dropped || answered) return;
+      const target = document.elementFromPoint(event.clientX, event.clientY);
+      const slot = target && target.closest('[data-tile-slot]');
+      if(slot && row.contains(slot)) place(id, Number(slot.dataset.tileSlot));
+      else if(target && bank.contains(target)) remove(id);
+    }
+    btn.addEventListener('pointerup', event=>endDrag(event, true));
+    btn.addEventListener('pointercancel', event=>endDrag(event, false));
+    btn.addEventListener('lostpointercapture', event=>endDrag(event, false));
+    return btn;
+  }
+  function paint(){
+    bank.replaceChildren();
+    row.replaceChildren();
+    letters.forEach((letter,id)=>{ if(!slots.includes(id)) bank.appendChild(block(id)); });
+    slots.forEach((id,position)=>{
+      const slot = id === null ? el('span', 'letter-tile tile-slot', String(position + 1)) : block(id, position);
+      slot.dataset.tileSlot = String(position);
+      row.appendChild(slot);
+    });
+    check.disabled = answered || slots.includes(null);
+    reset.disabled = answered || slots.every(slot=>slot === null);
+  }
+  reset.onclick = () => { if(!answered){ slots.fill(null); clearFeedback(); paint(); } };
+  check.onclick = () => {
+    if(answered || slots.includes(null)) return;
+    const answer = slots.map(id=>letters[id]).join('');
+    const correct = answer === w.en.toLowerCase();
+    if(!correct && retry){
+      retry = false;
+      const feedback = document.getElementById('feedback');
+      feedback.textContent = 'Nästan! Flytta klossarna och försök en gång till.';
+      feedback.className = 'feedback bad';
+      return;
+    }
+    answered = true;
+    if(correct) onCorrect();
+    else onWrong(w.en);
+    paint();
+    const next = document.getElementById('nextBtn');
+    next.classList.remove('hidden');
+    next.focus({preventScroll:true});
+  };
+  actions.append(reset, check);
+  area.append(hint, row, bank, actions);
+  area.classList.remove('hidden');
+  paint();
+}
+
 function renderWordQuestion(q, mcArea, typeArea){
   const w = currentWords[q.idx];
+  if(q.mode === "tiles") { renderTileQuestion(w); return; }
   currentSpeakWord = w.en;
   document.getElementById('speakBtn').classList.remove('hidden');
   if(q.mode === "mc" || q.mode === "mc_rev"){
