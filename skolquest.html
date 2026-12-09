@@ -21,6 +21,7 @@
   v1.10 — 2026-12-09 — Fyra stavningsfrågor med bokstavsklossar på bussnivån och åtta nya figurer i butiken.
   v1.11 — 2026-12-09 — Bussnivån spelas med flervalsfrågor och bokstavsklossar, utan tangentbord.
   v1.12 — 2026-12-09 — Matcha tre svenska och engelska ordpar på bussnivån.
+  v1.13 — 2026-12-09 — Flaxa! ger två försök som belöning efter en färdig läxnivå.
 -->
 <style>
   :root{
@@ -430,6 +431,22 @@
   .pair-card:focus-visible{outline:2px solid white; outline-offset:2px;}
   .pair-card[aria-pressed="true"]{border-color:#fbbf24; background:#4a361d;}
   .pair-card.matched{cursor:default; border-color:#4bcaa0; background:#164239; color:#d5ffec;}
+  .flappy-reward{
+    margin:12px 0; padding:13px 15px; border:2px solid #5b65b0; border-radius:14px;
+    background:linear-gradient(135deg,#252d6c,#161d4c); color:var(--text); text-align:center;
+  }
+  .flappy-reward strong{display:block; font-size:1.04rem;}
+  .flappy-reward p{margin:5px 0 10px; font-size:0.93rem;}
+  .flappy-panel{text-align:center;}
+  .flappy-stats{display:flex; justify-content:center; flex-wrap:wrap; gap:7px 16px; font-weight:700; margin:9px 0;}
+  .flappy-hint{margin:6px 0 10px; font-size:0.93rem;}
+  #flappyCanvas{
+    display:block; width:100%; max-width:345px; height:auto; margin:0 auto; border:2px solid #8597dc;
+    border-radius:14px; background:#74c9f5; touch-action:manipulation; cursor:pointer;
+  }
+  #flappyCanvas:focus-visible{outline:2px solid #fbbf24; outline-offset:3px;}
+  #flappyOutcome{min-height:1.3em; margin:9px 0; font-weight:800;}
+  .flappy-panel .go-btn{width:auto; min-width:154px; touch-action:manipulation;}
   .hidden{display:none;}
   .result{text-align:center;}
   .result .big{font-size:2.6em; margin:10px 0;}
@@ -503,6 +520,11 @@
         <div class="lbl">Totalt antal Robux (alla nivåer)</div>
       </div>
       <div id="dailyChallengeWrap"></div>
+      <div class="flappy-reward">
+        <strong>🐦 Flaxa!</strong>
+        <p id="flappyHomeStatus">Gör klart en läxnivå för att få två försök.</p>
+        <button type="button" class="go-btn hidden" id="flappyHomeButton" onclick="openFlappy()">Spela Flaxa!</button>
+      </div>
       <div class="section-lbl">Engelska glosor</div>
       <div class="levels" id="levelListWords"></div>
       <div class="section-lbl">Matte</div>
@@ -608,6 +630,26 @@
       <div id="secretCanvasWrap"><div id="secretLoading" class="empty-msg">Laddar 3D...</div></div>
     </div>
 
+    <!-- FLAPPY REWARD GAME -->
+    <div id="flappyArea" class="flappy-panel hidden">
+      <div class="topbar">
+        <button type="button" class="backbtn" onclick="goHome()">⬅ Nivåer</button>
+        <strong>🐦 Flaxa!</strong>
+      </div>
+      <div class="flappy-stats">
+        <span>Försök kvar: <span id="flappyCount">0</span></span>
+        <span>Poäng: <span id="flappyPoints">0</span></span>
+        <span>Bästa: <span id="flappyBest">0</span></span>
+      </div>
+      <p class="flappy-hint" id="flappyHint">Tryck på spelplanen eller mellanslag för att flaxa.</p>
+      <canvas id="flappyCanvas" width="320" height="360" tabindex="0" aria-label="Spelplan för Flaxa" aria-describedby="flappyHint" onpointerdown="flapBird()">
+        Flyg genom öppningarna genom att trycka på Flaxa!
+      </canvas>
+      <p id="flappyOutcome" role="status"></p>
+      <button type="button" class="go-btn" id="flappyStart" onclick="startFlappy()">Starta ett försök</button>
+      <button type="button" class="go-btn hidden" id="flappyFlap" onclick="flapBird()">Flaxa! ↑</button>
+    </div>
+
     <!-- QUIZ -->
     <div id="quizArea" class="hidden">
       <div class="topbar">
@@ -654,13 +696,18 @@
       <h2 id="resultTitle">Bra jobbat!</h2>
       <div class="stars" id="resultStars"></div>
       <p id="resultText"></p>
+      <div class="flappy-reward hidden" id="flappyRewardResult">
+        <strong>🐦 +2 försök i Flaxa!</strong>
+        <p id="flappyResultCount"></p>
+        <button type="button" class="go-btn" onclick="openFlappy()">Spela Flaxa!</button>
+      </div>
       <button class="restart-btn" onclick="restartCurrentLevel()">Spela nivån igen 🔁</button>
       <button class="menu-btn" onclick="goHome()">Till nivåval 🗺️</button>
     </div>
 
   </div>
   <div class="noggin">Baserat på forskning om spaced retrieval &amp; aktiv återkallning (testing effect) — kortare, roliga övningspass ger bättre inlärning än att bara läsa listan.</div>
-  <div style="text-align:center; margin-top:8px; opacity:0.3; font-size:0.7em;">v1.12</div>
+  <div style="text-align:center; margin-top:8px; opacity:0.3; font-size:0.7em;">v1.13</div>
   <div style="text-align:center; margin-top:4px;">
     <button onclick="openAdminPrompt()" style="background:none; border:none; color:inherit; opacity:0.25; font-size:0.75em; cursor:pointer; padding:6px;">⚙ admin</button>
   </div>
@@ -1014,6 +1061,7 @@ let score = 0;
 let streak = 0;
 let answered = false;
 let currentLevelId = null;
+let roundFinished = false;
 let currentWords = [];
 let currentReadingPages = [];
 let readingAttemptWrong = false;
@@ -1250,12 +1298,14 @@ async function submitName(){
   if(window.fbGetPlayerScores){
     const cloudLevels = await window.fbGetPlayerScores(currentUser);
     if(cloudLevels && currentUser === name){
+      if(levelScores.flappyReward || cloudLevels.flappyReward) cloudLevels.flappyReward = mergeFlappyReward(levelScores.flappyReward, cloudLevels.flappyReward);
       players[currentUser] = cloudLevels;
       players[currentUser].avatar = selectedAvatar; // the avatar just picked this session wins
       levelScores = players[currentUser];
       updateStreak(); // recompute from the cloud's streak data too, in case they played elsewhere yesterday
       savePlayers();
-      renderHome();
+      if(document.getElementById('flappyArea').classList.contains('hidden')) renderHome();
+      else refreshFlappyControls();
       if(window.fbSavePlayerScores) window.fbSavePlayerScores(currentUser, levelScores);
     }
   }
@@ -1272,7 +1322,14 @@ function shuffle(arr){
 
 // ---------- HOME ----------
 function renderHome(){
+  closeFlappy();
   if(!currentUser){ showNameScreen(); return; }
+  const flappyCount = flappyAttempts();
+  const birdButton = document.getElementById('flappyHomeButton');
+  document.getElementById('flappyHomeStatus').textContent = flappyCount
+    ? flappyCount + ' försök kvar. Spela när du vill!'
+    : 'Gör klart en läxnivå för att få två försök.';
+  birdButton.classList.toggle('hidden',!flappyCount);
   document.getElementById('nameArea').classList.add('hidden');
   document.getElementById('homeArea').classList.remove('hidden');
   document.getElementById('quizArea').classList.add('hidden');
@@ -1896,6 +1953,7 @@ function renderDailyCard(){
 }
 
 function startDailyChallenge(){
+  roundFinished = false;
   currentLevelId = 'daily';
   currentLevelType = 'words';
   currentWords = generateDailyWords();
@@ -1961,6 +2019,7 @@ function generateMathFacts(tables){
 // ---------- QUIZ ----------
 function startLevel(levelId){
   const lvl = levels.find(l=>l.id===levelId);
+  roundFinished = false;
   currentLevelId = levelId;
   currentLevelType = lvl.type;
   document.getElementById('bodyEl').className = lvl.themeClass;
@@ -2571,6 +2630,9 @@ function nextQuestion(){
 }
 
 function finishLevel(){
+  if(roundFinished || !order.length || current < order.length) return;
+  roundFinished = true;
+  document.getElementById('flappyRewardResult').classList.add('hidden');
   document.getElementById('progress').style.width = '100%';
   document.getElementById('quizArea').classList.add('hidden');
   const resultArea = document.getElementById('resultArea');
@@ -2587,6 +2649,11 @@ function finishLevel(){
   const best = prev ? Math.max(prev.best, score) : score;
   const plays = prev ? (prev.plays || 0) + 1 : 1;
   levelScores[currentLevelId] = {last: score, best: best, max: maxScore, plays: plays};
+  const reward = loadFlappyReward();
+  reward.earned += 2;
+  levelScores.flappyReward = reward;
+  document.getElementById('flappyResultCount').textContent = flappyAttempts() + ' försök kvar totalt.';
+  document.getElementById('flappyRewardResult').classList.remove('hidden');
   savePlayers();
   if(window.fbSavePlayerScores) window.fbSavePlayerScores(currentUser, levelScores);
   checkBadges();
@@ -2606,6 +2673,186 @@ function finishLevel(){
   document.getElementById('resultStars').textContent = "⭐".repeat(starCount) + "☆".repeat(3-starCount);
   document.getElementById('resultText').textContent = text;
 }
+
+// ---------- FLAXA! ----------
+const BIRD = {width:320, height:360, ground:330, x:77, radius:10, pipeWidth:46};
+let flappyRun = null;
+
+function mergeFlappyReward(...values){
+  const read = (v,k) => Number.isSafeInteger(v?.[k]) && v[k]>=0 ? v[k] : 0;
+  return Object.fromEntries(['earned','used','best'].map(k=>[k,Math.max(0,...values.map(v=>read(v,k)))]));
+}
+
+function loadFlappyReward(){
+  let local = null;
+  try { local = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}')?.[currentUser]?.flappyReward; } catch(e) { /* storage unavailable */ }
+  return mergeFlappyReward(levelScores?.flappyReward,local);
+}
+
+function flappyAttempts(reward=loadFlappyReward()){
+  return Math.max(0,reward.earned-reward.used);
+}
+
+function saveFlappyReward(reward){
+  levelScores.flappyReward = reward;
+  savePlayers();
+  if(window.fbSavePlayerScores) window.fbSavePlayerScores(currentUser,levelScores);
+}
+
+function refreshFlappyControls(){
+  const reward = loadFlappyReward();
+  const attempts = flappyAttempts(reward);
+  const running = !!flappyRun?.running;
+  const start = document.getElementById('flappyStart');
+  document.getElementById('flappyCount').textContent = attempts;
+  document.getElementById('flappyBest').textContent = reward.best;
+  document.getElementById('flappyPoints').textContent = flappyRun?.points || 0;
+  start.textContent = flappyRun ? 'Försök igen' : 'Starta ett försök';
+  start.classList.toggle('hidden',running || !attempts);
+  document.getElementById('flappyFlap').classList.toggle('hidden',!running);
+}
+
+function openFlappy(){
+  if(!currentUser || !flappyAttempts() || !document.getElementById('flappyArea').classList.contains('hidden')) return;
+  if(['homeArea','resultArea'].every(id=>document.getElementById(id).classList.contains('hidden'))) return;
+  if(!document.getElementById('flappyCanvas').getContext('2d')) return;
+  document.getElementById('homeArea').classList.add('hidden');
+  document.getElementById('resultArea').classList.add('hidden');
+  document.getElementById('flappyArea').classList.remove('hidden');
+  document.getElementById('subtitle').textContent = 'Läxbelöning: flyg genom öppningarna!';
+  document.getElementById('flappyOutcome').textContent = 'Redo när du är!';
+  drawFlappy();
+  refreshFlappyControls();
+  document.getElementById('flappyStart').focus({preventScroll:true});
+}
+
+function birdPipe(x,points){
+  const halfGap = 66-Math.min(13,points);
+  const middle = 111+Math.random()*106;
+  return {x,top:middle-halfGap,bottom:middle+halfGap,passed:false};
+}
+
+function startFlappy(){
+  if(!currentUser || flappyRun?.running || document.getElementById('flappyArea').classList.contains('hidden')) return;
+  const reward = loadFlappyReward();
+  if(!flappyAttempts(reward)) return;
+  reward.used++;
+  saveFlappyReward(reward);
+  const run = {y:152,vy:-165,pipes:[birdPipe(300,0)],points:0,running:true,last:null,frame:null,owner:currentUser};
+  flappyRun = run;
+  document.getElementById('flappyOutcome').textContent = 'Flaxa så att du inte krockar!';
+  drawFlappy(run);
+  refreshFlappyControls();
+  document.getElementById('flappyCanvas').focus({preventScroll:true});
+  run.frame = requestAnimationFrame(now=>flappyFrame(run,now));
+}
+
+function flapBird(){
+  if(flappyRun?.running) flappyRun.vy = -260;
+}
+
+function advanceBird(run,dt){
+  run.vy += 740*dt;
+  run.y += run.vy*dt;
+  if(run.y-BIRD.radius<=0 || run.y+BIRD.radius>=BIRD.ground) return false;
+  const speed = 103+Math.min(31,run.points*2);
+  for(const p of run.pipes){
+    p.x -= speed*dt;
+    const right = p.x+BIRD.pipeWidth;
+    if(BIRD.x+BIRD.radius>p.x && BIRD.x-BIRD.radius<right &&
+       (run.y-BIRD.radius<p.top || run.y+BIRD.radius>p.bottom)) return false;
+    if(!p.passed && right<BIRD.x-BIRD.radius){ p.passed=true; run.points++; }
+  }
+  run.pipes = run.pipes.filter(p=>p.x+BIRD.pipeWidth>-3);
+  const last = run.pipes[run.pipes.length-1];
+  if(!last || last.x<BIRD.width-170) run.pipes.push(birdPipe(BIRD.width,run.points));
+  return true;
+}
+
+function flappyFrame(run,now){
+  if(flappyRun!==run || !run.running) return;
+  const dt = run.last===null || document.hidden ? 0 : Math.min(1/30,(now-run.last)/1000);
+  run.last = now;
+  const previous = run.points;
+  if(dt>0 && !advanceBird(run,dt)){
+    finishFlappy(run);
+    return;
+  }
+  if(run.points!==previous) document.getElementById('flappyPoints').textContent=run.points;
+  drawFlappy(run);
+  run.frame=requestAnimationFrame(next=>flappyFrame(run,next));
+}
+
+function stopFlappyRun(run){
+  if(!run) return;
+  run.running = false;
+  if(run.frame!==null){ cancelAnimationFrame(run.frame); run.frame=null; }
+  if(run.owner===currentUser){
+    const reward = loadFlappyReward();
+    if(run.points>reward.best){ reward.best=run.points; saveFlappyReward(reward); }
+  }
+}
+
+function finishFlappy(run){
+  stopFlappyRun(run);
+  drawFlappy(run);
+  const attempts=flappyAttempts();
+  document.getElementById('flappyOutcome').textContent = 'Landat! Du flög genom '+run.points+
+    (run.points===1 ? ' öppning. ' : ' öppningar. ')+
+    (attempts ? 'Prova igen om du vill.' : 'Gör en läxa till för två nya försök.');
+  refreshFlappyControls();
+  if(attempts) document.getElementById('flappyStart').focus({preventScroll:true});
+}
+
+function closeFlappy(){
+  stopFlappyRun(flappyRun);
+  flappyRun=null;
+  document.getElementById('flappyArea').classList.add('hidden');
+}
+
+function drawFlappy(run){
+  const ctx = document.getElementById('flappyCanvas').getContext('2d');
+  if(!ctx) return;
+  const sky=ctx.createLinearGradient(0,0,0,BIRD.ground);
+  sky.addColorStop(0,'#2ea9ee'); sky.addColorStop(1,'#c6f4ff');
+  ctx.fillStyle=sky; ctx.fillRect(0,0,BIRD.width,BIRD.height);
+  ctx.fillStyle='#ffed94'; ctx.beginPath(); ctx.arc(246,55,26,0,2*Math.PI); ctx.fill();
+  ctx.fillStyle='#e2f7ff';
+  for(const [x,y] of [[43,62],[147,108],[278,135]]){
+    ctx.beginPath(); ctx.ellipse(x,y,30,9,0,0,Math.PI*2); ctx.ellipse(x+8,y-7,13,9,0,0,Math.PI*2); ctx.fill();
+  }
+  ctx.fillStyle='#82cda0'; ctx.beginPath();
+  ctx.moveTo(0,BIRD.ground); ctx.quadraticCurveTo(62,228,138,BIRD.ground); ctx.quadraticCurveTo(231,209,320,BIRD.ground); ctx.fill();
+  for(const p of run?.pipes || [{x:273,top:94,bottom:226}]){
+    ctx.fillStyle='#20674d';
+    ctx.fillRect(p.x,0,BIRD.pipeWidth,p.top);
+    ctx.fillRect(p.x,p.bottom,BIRD.pipeWidth,BIRD.ground-p.bottom);
+    ctx.fillStyle='#46a866';
+    ctx.fillRect(p.x+5,0,BIRD.pipeWidth-9,p.top-4);
+    ctx.fillRect(p.x+5,p.bottom+4,BIRD.pipeWidth-9,BIRD.ground-p.bottom-4);
+    ctx.fillStyle='#17523c';
+    ctx.fillRect(p.x-3,p.top-8,BIRD.pipeWidth+6,8);
+    ctx.fillRect(p.x-3,p.bottom,BIRD.pipeWidth+6,8);
+  }
+  ctx.fillStyle='#237d57'; ctx.fillRect(0,BIRD.ground,BIRD.width,7);
+  ctx.fillStyle='#ffd38e'; ctx.fillRect(0,BIRD.ground+7,BIRD.width,BIRD.height-BIRD.ground-7);
+  ctx.fillStyle='#eeb66d'; for(let x=3;x<BIRD.width;x+=17) ctx.fillRect(x,BIRD.ground+14,11,3);
+  ctx.save();
+  ctx.translate(BIRD.x,run?.y??152);
+  ctx.rotate(Math.max(-0.3,Math.min(0.65,(run?.vy||0)/600)));
+  ctx.fillStyle='#fbbf24'; ctx.beginPath(); ctx.ellipse(0,0,14,10,0,0,2*Math.PI); ctx.fill();
+  ctx.fillStyle='#f78438'; ctx.beginPath(); ctx.moveTo(9,1); ctx.lineTo(22,4); ctx.lineTo(10,8); ctx.fill();
+  ctx.fillStyle='#fff0a7'; ctx.beginPath(); ctx.ellipse(-5,3,7,5,-0.36,0,2*Math.PI); ctx.fill();
+  ctx.fillStyle='white'; ctx.beginPath(); ctx.arc(7,-4,4,0,2*Math.PI); ctx.fill();
+  ctx.fillStyle='#172847'; ctx.beginPath(); ctx.arc(8,-4,1.8,0,2*Math.PI); ctx.fill();
+  ctx.restore();
+}
+
+document.addEventListener('keydown',event=>{
+  if(!flappyRun?.running || (event.code!=='Space' && event.code!=='ArrowUp')) return;
+  event.preventDefault();
+  if(!event.repeat) flapBird();
+});
 
 function spawnConfetti(){
   const colors = ['#7cff00','#00e5ff','#ffd166','#ff6b81','#c26bff','#38bdf8'];
