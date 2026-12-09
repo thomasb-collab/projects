@@ -22,6 +22,7 @@
   v1.11 — 2026-12-09 — Bussnivån spelas med flervalsfrågor och bokstavsklossar, utan tangentbord.
   v1.12 — 2026-12-09 — Matcha tre svenska och engelska ordpar på bussnivån.
   v1.13 — 2026-12-09 — Flaxa! ger två försök som belöning efter en färdig läxnivå.
+  v1.14 — 2026-12-09 — Flaxa! ger åtta nya försök per färdig läxnivå.
 -->
 <style>
   :root{
@@ -522,7 +523,7 @@
       <div id="dailyChallengeWrap"></div>
       <div class="flappy-reward">
         <strong>🐦 Flaxa!</strong>
-        <p id="flappyHomeStatus">Gör klart en läxnivå för att få två försök.</p>
+        <p id="flappyHomeStatus">Gör klart en läxnivå för att låsa upp spelet.</p>
         <button type="button" class="go-btn hidden" id="flappyHomeButton" onclick="openFlappy()">Spela Flaxa!</button>
       </div>
       <div class="section-lbl">Engelska glosor</div>
@@ -697,7 +698,7 @@
       <div class="stars" id="resultStars"></div>
       <p id="resultText"></p>
       <div class="flappy-reward hidden" id="flappyRewardResult">
-        <strong>🐦 +2 försök i Flaxa!</strong>
+        <strong id="flappyRewardTitle">🐦 Nya försök i Flaxa!</strong>
         <p id="flappyResultCount"></p>
         <button type="button" class="go-btn" onclick="openFlappy()">Spela Flaxa!</button>
       </div>
@@ -707,7 +708,7 @@
 
   </div>
   <div class="noggin">Baserat på forskning om spaced retrieval &amp; aktiv återkallning (testing effect) — kortare, roliga övningspass ger bättre inlärning än att bara läsa listan.</div>
-  <div style="text-align:center; margin-top:8px; opacity:0.3; font-size:0.7em;">v1.13</div>
+  <div style="text-align:center; margin-top:8px; opacity:0.3; font-size:0.7em;">v1.14</div>
   <div style="text-align:center; margin-top:4px;">
     <button onclick="openAdminPrompt()" style="background:none; border:none; color:inherit; opacity:0.25; font-size:0.75em; cursor:pointer; padding:6px;">⚙ admin</button>
   </div>
@@ -1328,7 +1329,7 @@ function renderHome(){
   const birdButton = document.getElementById('flappyHomeButton');
   document.getElementById('flappyHomeStatus').textContent = flappyCount
     ? flappyCount + ' försök kvar. Spela när du vill!'
-    : 'Gör klart en läxnivå för att få två försök.';
+    : 'Gör klart en läxnivå för att få ' + FLAPPY_ATTEMPTS_PER_HOMEWORK + ' försök.';
   birdButton.classList.toggle('hidden',!flappyCount);
   document.getElementById('nameArea').classList.add('hidden');
   document.getElementById('homeArea').classList.remove('hidden');
@@ -2650,7 +2651,8 @@ function finishLevel(){
   const plays = prev ? (prev.plays || 0) + 1 : 1;
   levelScores[currentLevelId] = {last: score, best: best, max: maxScore, plays: plays};
   const reward = loadFlappyReward();
-  reward.earned += 2;
+  reward.earned += FLAPPY_ATTEMPTS_PER_HOMEWORK;
+  document.getElementById('flappyRewardTitle').textContent = '🐦 +' + FLAPPY_ATTEMPTS_PER_HOMEWORK + ' försök i Flaxa!';
   levelScores.flappyReward = reward;
   document.getElementById('flappyResultCount').textContent = flappyAttempts() + ' försök kvar totalt.';
   document.getElementById('flappyRewardResult').classList.remove('hidden');
@@ -2675,6 +2677,7 @@ function finishLevel(){
 }
 
 // ---------- FLAXA! ----------
+const FLAPPY_ATTEMPTS_PER_HOMEWORK = 8;
 const BIRD = {width:320, height:360, ground:330, x:77, radius:10, pipeWidth:46};
 let flappyRun = null;
 
@@ -2799,7 +2802,7 @@ function finishFlappy(run){
   const attempts=flappyAttempts();
   document.getElementById('flappyOutcome').textContent = 'Landat! Du flög genom '+run.points+
     (run.points===1 ? ' öppning. ' : ' öppningar. ')+
-    (attempts ? 'Prova igen om du vill.' : 'Gör en läxa till för två nya försök.');
+    (attempts ? 'Prova igen om du vill.' : 'Gör en läxa till för '+FLAPPY_ATTEMPTS_PER_HOMEWORK+' nya försök.');
   refreshFlappyControls();
   if(attempts) document.getElementById('flappyStart').focus({preventScroll:true});
 }
