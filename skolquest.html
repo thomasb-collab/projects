@@ -24,6 +24,7 @@
   v1.13 — 2026-12-09 — Flaxa! ger två försök som belöning efter en färdig läxnivå.
   v1.14 — 2026-12-09 — Flaxa! ger åtta nya försök per färdig läxnivå.
   v1.15 — 2026-12-09 — Dagens 6, glosrepetition, tänk före svaret och återkoppling med exempel.
+  v1.16 — 2026-12-11 — Vecka 51: luciaglosor och läsning, svensk läsförståelse och julmatte utan skrivsvar.
 -->
 <style>
   :root{
@@ -46,6 +47,33 @@
   body.level-10{ --accent:#f472b6; --accent2:#facc15; }
   body.level-11{ --accent:#38bdf8; --accent2:#2dd4bf; }
   body.level-12{ --accent:#fb7185; --accent2:#fbbf24; }
+  body.level-week51{ --accent:#6ee7c6; --accent2:#fcd979; }
+  .week-home{position:relative;margin:0 0 16px;padding:14px;border:1px solid #6ee7c6;border-radius:16px;background:linear-gradient(145deg,#173b48,#172449);}
+  .week-home h2{color:#fcd979;font-size:1.28em;line-height:1.25;margin:0 0 4px;}
+  .week-date{font-size:.84em;color:#d0f7ef;margin:0 0 10px;}
+  .week-note{font-size:.83em;line-height:1.5;color:#d8e6f4;margin:11px 0 0;}
+  .week-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-bottom:9px;}
+  .week-nav button,.week-daily button{color:inherit;font:inherit;font-size:.86em;font-weight:700;min-height:44px;background:#1a3055;border:1px solid #5b7f9b;border-radius:9px;cursor:pointer;padding:7px 3px;}
+  .week-nav button[aria-pressed="true"]{color:#0e272c;background:#6ee7c6;border-color:#6ee7c6;}
+  .week-home .level-card{width:100%;font:inherit;color:inherit;padding:9px;gap:8px;min-height:52px;}
+  .week-home .level-card .icon{width:36px;height:36px;font-size:1.32em;}
+  .week-home .level-card .name{display:block;font-size:.92em;line-height:1.2;}
+  .week-home .level-card .meta{display:block;font-size:.75em;color:#e3edf8;opacity:.94;}
+  .week-home .levels{gap:7px;}
+  .week-daily{display:grid;grid-template-columns:repeat(auto-fit,minmax(64px,1fr));gap:6px;margin-top:8px;}
+  .week-daily .done{border-color:#6ee7c6;}
+  .week-home button:focus-visible,.week-reading summary:focus-visible{outline:2px solid #fcd979;outline-offset:2px;}
+  .week-reading{margin:0 0 16px;border:1px solid #508b95;border-radius:12px;background:#182a47;padding:10px 12px;line-height:1.5;}
+  .week-reading summary{color:#c6fae8;font-weight:800;cursor:pointer;}
+  .week-reading p{margin:8px 0;}
+  .week-reading .week-translate{margin:8px 0 0;}
+  .week-translation-hint,.week-coach{color:#cfdee8;font-size:.88em;line-height:1.45;margin:5px 0;}
+  .level-week51 #wordBox.week-prose .word{font-size:clamp(1.05rem,4.7vw,1.44rem);line-height:1.42;text-shadow:none;}
+  .level-week51 #wordBox.week-prose{margin-bottom:13px;}
+  .level-week51 .opt-btn{font-size:1rem;line-height:1.35;overflow-wrap:anywhere;min-height:45px;padding:11px;}
+  .level-week51 .week-choice .opt-btn{text-align:left;}
+  .level-week51 .word-box .speak-btn{margin-top:8px;}
+  .level-week51 #feedback{line-height:1.4;}
   *{box-sizing:border-box;}
   html{-webkit-text-size-adjust:100%;}
   body{
@@ -521,6 +549,17 @@
         <div class="num" id="totalScore">0</div>
         <div class="lbl">Totalt antal Robux (alla nivåer)</div>
       </div>
+      <section id="week51Home" class="week-home" aria-labelledby="week51Title">
+        <h2 id="week51Title">🎄 Vecka 51: Juluppdraget</h2>
+        <p class="week-date">Lämnas in fredag 18 december</p>
+        <div class="week-nav" role="group" aria-label="Välj ämne">
+          <button type="button" id="week51-en" onclick="renderWeek51('en')" aria-pressed="true">Engelska</button>
+          <button type="button" id="week51-ma" onclick="renderWeek51('ma')" aria-pressed="false">Matte</button>
+          <button type="button" id="week51-sv" onclick="renderWeek51('sv')" aria-pressed="false">Svenska</button>
+        </div>
+        <div id="week51Rounds"></div>
+        <p class="week-note">Öva här först. Skriv svar och visa uträkningar på läxbladet. Packa läxorna på torsdag.</p>
+      </section>
       <div id="dailyChallengeWrap"></div>
       <div class="flappy-reward">
         <strong>🐦 Flaxa!</strong>
@@ -661,6 +700,7 @@
       </div>
       <div class="progress-track"><div class="progress-fill" id="progress"></div></div>
 
+      <div id="week51Reading" class="hidden"></div>
       <div class="word-box" id="wordBox">
         <div class="word-label" id="wordLabel">Vad betyder</div>
         <div class="word" id="wordText">?</div>
@@ -710,7 +750,7 @@
 
   </div>
   <div class="noggin">Baserat på forskning om spaced retrieval &amp; aktiv återkallning (testing effect) — kortare, roliga övningspass ger bättre inlärning än att bara läsa listan.</div>
-  <div style="text-align:center; margin-top:8px; opacity:0.3; font-size:0.7em;">v1.15</div>
+  <div style="text-align:center; margin-top:8px; opacity:0.3; font-size:0.7em;">v1.16</div>
   <div style="text-align:center; margin-top:4px;">
     <button onclick="openAdminPrompt()" style="background:none; border:none; color:inherit; opacity:0.25; font-size:0.75em; cursor:pointer; padding:6px;">⚙ admin</button>
   </div>
@@ -1030,6 +1070,119 @@ const levels = [
   }
 ];
 
+// ---------- VECKA 51 · 2026 ----------
+const week51Words = [
+  {en:"saint",sv:["helgon"],tiles:true,example:"Lucia was an Italian saint."},
+  {en:"celebrate",sv:["fira"],tiles:true,example:"We celebrate Lucia Day in December."},
+  {en:"several",sv:["flera"],tiles:true,example:"Several classes are singing today."},
+  {en:"white-dressed",sv:["vitklädd"],enAlt:["white dressed"],example:"A white-dressed singer leads the group."},
+  {en:"pretend",sv:["låtsas"],tiles:true,example:"We pretend to be stars."},
+  {en:"procession",sv:["luciatåg","tåg"],tiles:true,example:"The procession walks into the hall."},
+  {en:"maid",sv:["tärna"],tiles:true,example:"Each maid carries one candle."},
+  {en:"candle-wreath",sv:["luciakrona"],enAlt:["candle wreath"],example:"Lucia wears a candle-wreath."},
+  {en:"robe",sv:["nattlinne","lång dräkt"],tiles:true,example:"A star boy wears a white robe."},
+  {en:"coneshaped",sv:["strutformad","konformad"],enAlt:["cone-shaped","cone shaped"],example:"A star boy has a cone-shaped hat."},
+  {en:"gingerbread",sv:["pepparkaka","pepparkakor"],example:"We have gingerbread after the songs."}
+];
+
+const week51Spelling = [
+  ["sainte","sainnt","saent"],["celebrat","celebrete","celebrait"],["severel","sevaral","severral"],
+  ["wite-dressed","white-dresed","whait-dressed"],["pretand","prettend","preteend"],
+  ["prosession","processon","processsion"],["made","maed","maide"],
+  ["candle-wreth","candel-wreath","candle-wreeth"],["roab","roob","robbe"],
+  ["coneshapd","corneshaped","coneshapt"],["gingerbreaad","ginerbread","gingerbried"]
+];
+
+const week51LuciaReading = {
+  title:"Saint Lucia",lang:"en-GB",
+  text:[
+    "On December 13, people in several European countries celebrate Lucia Day. Lucia was a saint from Italy. The celebration is a way to bring light into a dark winter morning.",
+    "At the front of the procession walks a girl dressed in white. She pretends to be Lucia and wears a wreath of candles. The maids walk behind her and carry one candle each.",
+    "Some boys join as star boys and wear white robes and tall, cone-shaped hats. Others dress as gingerbread men. The group sings and may offer Lucia buns and gingerbread."
+  ],
+  translation:[
+    "Den 13 december firar man luciadagen i flera europeiska länder. Lucia var ett helgon från Italien. Firandet är ett sätt att föra in ljus i en mörk vintermorgon.",
+    "Längst fram i luciatåget går en flicka klädd i vitt. Hon låtsas vara Lucia och bär en krona med ljus. Tärnorna går bakom henne och håller ett ljus var.",
+    "Några pojkar är stjärngossar med vita dräkter och höga, strutformade hattar. Andra klär ut sig till pepparkaksgubbar. Gruppen sjunger och kan bjuda på lussekatter och pepparkakor."
+  ]
+};
+const week51BackpackReading = {
+  title:"Den glömda ryggsäcken",lang:"sv-SE",
+  text:[
+    "På fredagen regnade det rejält. Leo packade sina böcker snabbt för att inte missa bussen. Först när han steg av märkte han att ryggsäcken var ovanligt lätt. Hans gröna reflex satt inte heller kvar på dragkedjan.",
+    "Leo tog skydd under taket vid hållplatsen och tittade i väskan. Han hittade ett lila pennskrin och en hästbok. Det var Mayas ryggsäck! De hade varsin likadan mörkblå väska, så i brådskan hade de fått fel.",
+    "Leo suckade. Hans nycklar fanns i väskan som Maya hade, och i den han själv fått med sig låg hennes läxor. Som tur var bodde Maya på nästa gata. Leo fällde upp luvan och gick dit för att byta väskor."
+  ]
+};
+
+function week51TF(prompt,yes,explain){
+  return {label:"Sant eller falskt enligt texten?",prompt,options:["True (sant)","False (falskt)"],correct:yes?0:1,explain,fixed:true,lang:"en-GB"};
+}
+function week51Pick(label,prompt,answer,distractors,explain){
+  return {label,prompt,options:[answer,...distractors],correct:0,explain};
+}
+function week51Fact(prompt,answer){
+  const distractors=[answer-2,answer+2,answer-1,answer+1,answer+5].filter(n=>n>0).slice(0,3);
+  return {...week51Pick("Vilket tal saknas?",prompt,String(answer),distractors.map(String),prompt.replace("□",String(answer))+"."),equation:true};
+}
+function week51Problem(prompt,answer,distractors,explain){
+  return {...week51Pick("Julens problemlösning",prompt,answer,distractors,explain),ownMath:true};
+}
+const week51Daily = [
+  ["Måndag",[["8 + 5 = □",13],["14 − 6 = □",8],["6 × 8 = □",48],["48 ÷ 6 = □",8],["7 × 7 = □",49]]],
+  ["Tisdag",[["9 + 6 = □",15],["15 − 7 = □",8],["7 × 8 = □",56],["56 ÷ 7 = □",8],["8 × 6 = □",48]]],
+  ["Onsdag",[["7 + 8 = □",15],["13 − 5 = □",8],["8 × 8 = □",64],["64 ÷ 8 = □",8],["6 × 9 = □",54]]],
+  ["Torsdag",[["6 + 7 = □",13],["16 − 9 = □",7],["7 × 6 = □",42],["42 ÷ 6 = □",7],["8 × 7 = □",56]]],
+  ["Fredag",[["9 + 4 = □",13],["14 − 8 = □",6],["8 × 9 = □",72],["72 ÷ 8 = □",9],["54 ÷ 6 = □",9]]]
+];
+function week51Practice(key,subject,name,icon,meta,questions,reading){
+  return {id:"w2026-51-"+key,type:"practice",week51:subject,name,icon,meta,themeClass:"level-week51",questions,reading};
+}
+levels.push(
+  {id:"w2026-51-lucia-glosor",type:"words",week51:"en",name:"Luciaglosor",meta:"11 ord · klossar, ordpar och flerval",icon:"🕯️",themeClass:"level-week51",letterTiles:true,typedAnswers:false,pairMatching:true,words:week51Words},
+  week51Practice("lucia-las","en","Läs om Lucia","📖","Kort engelsk text · 5 sant eller falskt",[
+    week51TF("Lucia was a saint from Sweden.",false,"I texten kommer Lucia från Italien."),
+    week51TF("Each maid carries two candles.",false,"Varje tärna håller ett ljus."),
+    week51TF("Only boys wear wreaths of candles.",false,"Luciakronan bärs av flickan längst fram, inte av pojkarna."),
+    week51TF("Some boys dress up as gingerbread men.",true,"En del pojkar är utklädda till pepparkaksgubbar."),
+    week51TF("The group may give out Lucia buns.",true,"Lussekatter kan delas ut av gruppen.")
+  ],week51LuciaReading),
+  week51Practice("lucia-stavning","en","Stava luciaglosorna","🔤","11 ord · välj rätt stavning",week51Words.map((word,i)=>(
+    week51Pick("Säg ordet och tänk på stavningen",word.sv[0],word.en,week51Spelling[i],
+      i===9?"På läxbladet står coneshaped. Du kan också se stavningen cone-shaped.":word.example)
+  ))),
+  week51Practice("ryggsacken","sv","Den glömda ryggsäcken","🎒","Läsförståelse · 6 frågor och 3 ord",[
+    week51Pick("På raderna","Vilken veckodag hände det här?","Fredag",["Måndag","Onsdag","Lördag"],"I början får vi veta att det är fredag."),
+    week51Pick("På raderna","Vad märkte Leo innan han öppnade väskan?","Den var för lätt och den gröna reflexen saknades.",["Den var genomblöt och tyngre än vanligt.","Pennskrinet låg utanför väskan.","Bussen hade kört förbi hans hållplats."],"Vikten och den försvunna reflexen var två ledtrådar."),
+    week51Pick("På raderna","Vad hittade Leo när han öppnade väskan?","Ett lila pennskrin och en hästbok.",["Ett grönt pennskrin och en rymdbok.","Sina nycklar och sin reflex.","En mössa och en bussbiljett."],"Det lila pennskrinet och hästboken hörde till Maya."),
+    week51Pick("Mellan raderna","Varför var det lätt att ta fel ryggsäck?","Båda väskorna såg likadana ut och Leo hade bråttom.",["De hade bytt väskor med flit.","Leo såg inte väskorna för att det var mörkt.","Maya hade lånat reflexen dagen innan."],"Texten ger två ledtrådar: likadana väskor och bråttom till bussen."),
+    week51Pick("Mellan raderna","Varför behövde Leo få tillbaka sin väska samma dag?","Han kunde behöva sina nycklar för att komma in hemma.",["Han ville hinna köpa en ryggsäck före stängning.","Han behövde Mayas hästbok i skolan nästa dag.","Busschauffören bad honom lämna tillbaka väskan."],"Nycklarna fanns i hans egen väska. Det är rimligt att han behövde dem för att komma in."),
+    {label:"Bortom raderna",prompt:"Vad skulle Leo och Maya kunna göra så att de inte tar fel väskor igen?",own:true,explain:"De skulle kunna sätta olika reflexer, märken eller namnlappar på väskorna. Fler lösningar fungerar om de gör väskorna lätta att skilja åt."},
+    week51Pick("Ord att förklara","Vad är en hållplats?","En plats där till exempel en buss stannar.",["Ett tak över en skolgård.","Bussens styrhjul.","En nyckel till klassrummet."],"På hållplatsen kan resenärer stiga av eller på."),
+    week51Pick("Ord att förklara","Vad är en reflex i berättelsen?","Något som reflekterar ljus så att man syns bättre.",["Ett hemligt fack i väskan.","Något som får en väska att väga mindre.","En lampa som behöver batterier."],"En reflex lyser inte själv, utan skickar tillbaka ljus från till exempel billyktor."),
+    week51Pick("Ord att förklara","Vad gjorde Leo när han suckade?","Han andades ut hörbart.",["Han började viska.","Han drog upp väskans dragkedja.","Han hoppade till."],"Man kan sucka när man är trött, besviken eller lättad.")
+  ],week51BackpackReading),
+  week51Practice("tiokompisar","ma","Tiokompisar och huvudräkning","🔟","15 tal · plus, minus och luckor",[
+    ["4 + □ = 10",6],["□ + 7 = 10",3],["8 + □ = 10",2],["□ + 3 = 10",7],["6 + □ = 10",4],["8 + 5 = □",13],
+    ["9 + 6 = □",15],["14 − 6 = □",8],["16 − 8 = □",8],["13 − 7 = □",6],["7 + 8 = □",15],["15 − 9 = □",6],
+    ["6 + 7 = □",13],["12 − 5 = □",7],["9 + 4 = □",13]
+  ].map(([prompt,answer])=>week51Fact(prompt,answer))),
+  week51Practice("multiplikation","ma","Gånger och delat","✖️","15 tal · multiplikation och division",[
+    ["6 × 7 = □",42],["7 × 8 = □",56],["8 × 6 = □",48],["6 × 9 = □",54],["7 × 6 = □",42],["8 × 8 = □",64],
+    ["48 ÷ 6 = □",8],["56 ÷ 7 = □",8],["64 ÷ 8 = □",8],["6 × □ = 42",7],["7 × □ = 49",7],
+    ["8 × □ = 40",5],["□ × 6 = 54",9],["□ × 7 = 56",8],["□ × 8 = 72",9]
+  ].map(([prompt,answer])=>week51Fact(prompt,answer))),
+  week51Practice("julknep","ma","Julens problemlösning","🎁","Julkluringen och uppgift A–D",[
+    week51Problem("Julkluringen: Tre säckar har åtta paket var. Nissarna lägger till sex paket. Hur många paket blir det?","30 paket",["24 paket","27 paket","42 paket"],"3 × 8 = 24 och 24 + 6 = 30."),
+    week51Problem("A. I vart och ett av sju paket ligger sex leksaker. Hur många leksaker är det totalt?","42 leksaker",["13 leksaker","36 leksaker","49 leksaker"],"7 × 6 = 42."),
+    week51Problem("B. Nissarna packar 56 pepparkakor med sju i varje påse. Hur många påsar behöver de?","8 påsar",["7 påsar","9 påsar","49 påsar"],"56 ÷ 7 = 8. Kolla med 8 × 7 = 56."),
+    week51Problem("C. Åtta fat har sju lussekatter var. Nio lussekatter äts upp. Hur många finns kvar?","47 lussekatter",["49 lussekatter","56 lussekatter","63 lussekatter"],"8 × 7 = 56 och 56 − 9 = 47."),
+    week51Problem("D. Du får 10 kronor, hittar 8 kronor och köper en julklapp för 6 kronor. Hur mycket har du kvar?","12 kronor",["2 kronor","16 kronor","18 kronor"],"10 + 8 = 18 och 18 − 6 = 12.")
+  ]),
+  ...week51Daily.map(([day,facts],i)=>week51Practice("dag-"+(i+1),"ma",day,"📅","Daglig repetition · 5 tal",
+    facts.map(([prompt,answer])=>week51Fact(prompt,answer))))
+);
+
 let players = {};      // { name: { levelId: {last, best, max} } }
 
 // Some networks block Firestore's long-polling connection outright, which can
@@ -1071,13 +1224,16 @@ let readingAttemptWrong = false;
 let currentLevelType = "words";
 let currentConcepts = [];
 let currentSpeakWord = "";
+let week51Subject = "en";
+let currentPractice = null;
 
-function speakEnglish(word){
+function speakEnglish(word){ speakPractice(word, "en-US"); }
+function speakPractice(word, lang){
   try{
     if(!word || !window.speechSynthesis) return;
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(word);
-    u.lang = 'en-US';
+    u.lang = lang;
     u.rate = 0.88;
     window.speechSynthesis.speak(u);
   }catch(e){ /* speech unavailable, ignore */ }
@@ -1370,6 +1526,7 @@ function renderHome(){
   levels.forEach(lvl=>{
     const s = levelScores[lvl.id];
     if(s) total += s.last;
+    if(lvl.week51) return;
     const div = document.createElement('div');
     div.className = 'level-card';
     div.onclick = ()=>startLevel(lvl.id);
@@ -1384,9 +1541,55 @@ function renderHome(){
     const target = lvl.type === "math" ? mathList : (lvl.type === "reading" ? readingList : (lvl.type === "concepts" ? conceptList : wordList));
     target.appendChild(div);
   });
+  renderWeek51();
   document.getElementById('totalScore').textContent = total;
 }
 
+function renderWeek51(subject=week51Subject){
+  week51Subject=subject;
+  for(const key of ["en","ma","sv"]){
+    document.getElementById("week51-"+key).setAttribute("aria-pressed",String(key===subject));
+  }
+  const wrap=document.getElementById("week51Rounds");
+  wrap.replaceChildren();
+  const list=document.createElement("div");
+  list.className="levels";
+  wrap.appendChild(list);
+  const daily=document.createElement("div");
+  daily.className="week-daily";
+  const make=(tag,cls,label)=>{
+    const node=document.createElement(tag);
+    if(cls) node.className=cls;
+    if(label) node.textContent=label;
+    return node;
+  };
+  levels.filter(l=>l.week51===subject).forEach(lvl=>{
+    const completed=Boolean(levelScores[lvl.id]?.plays);
+    const isDaily=lvl.id.startsWith("w2026-51-dag-");
+    const btn=make("button",isDaily?(completed?"done":""):"level-card week-task");
+    btn.type="button";
+    btn.onclick=()=>{
+      startLevel(lvl.id);
+      document.getElementById("quizArea").scrollIntoView({block:"start"});
+    };
+    if(isDaily){
+      btn.textContent=lvl.name+(completed?" ✓":"");
+      btn.setAttribute("aria-label",lvl.name+", fem tal"+(completed?", klar":""));
+      daily.appendChild(btn);
+    }else{
+      const info=make("span","info");
+      info.append(make("span","name",lvl.name),make("span","meta",lvl.meta));
+      const icon=make("span","icon",lvl.icon);
+      icon.setAttribute("aria-hidden","true");
+      btn.append(icon,info);
+      if(completed) btn.appendChild(make("span","meta","✓ Klar"));
+      list.appendChild(btn);
+    }
+  });
+  if(subject==="ma"){
+    wrap.append(make("div","section-lbl","Daglig repetition · 5 tal"),daily);
+  }
+}
 function goHome(){ renderHome(); }
 
 // ---------- ADMIN ----------
@@ -1773,7 +1976,7 @@ function goDuelSetup(){
   duelP1 = null; duelP2 = null;
   const list = document.getElementById('duelLevelList');
   list.innerHTML = '';
-  levels.filter(l=>l.type !== 'reading').forEach(lvl=>{
+  levels.filter(l=>['math','words','concepts'].includes(l.type)).forEach(lvl=>{
     const div = document.createElement('div');
     div.className = 'level-card';
     div.onclick = ()=>pickDuelLevel(lvl);
@@ -2013,10 +2216,10 @@ function showWordSummary(){
   el.classList.remove('hidden');
 }
 function wordHelp(w){
-  const example=REVIEW_EXAMPLES.get(w.en.toLowerCase());
+  const example=w.example || REVIEW_EXAMPLES.get(w.en.toLowerCase());
   return 'Rätt svar: '+w.en+' = '+w.sv.join(' / ')+'.'+(example?' '+example:'');
 }
-function supportsReviewTiles(w){ return /^[a-z]{4,6}$/i.test(w.en); }
+function supportsReviewTiles(w){ return /^[a-z]{4,6}$/i.test(w.en) || (w.tiles === true && /^[a-z]{7,10}$/i.test(w.en)); }
 function queueWordRetries(){
   if(!wordReview || wordReview.retriesQueued) return;
   wordReview.retriesQueued=true;
@@ -2153,7 +2356,9 @@ function generateMathFacts(tables){
 // ---------- QUIZ ----------
 function startLevel(levelId){
   const lvl = levels.find(l=>l.id===levelId);
+  if(!lvl) return;
   roundFinished = false;
+  currentPractice = lvl.type === 'practice' ? lvl : null;
   currentLevelId = levelId;
   currentLevelType = lvl.type;
   resetWordReview(lvl.type === "words");
@@ -2172,6 +2377,8 @@ function startLevel(levelId){
       return {idx, mode};
     });
     if(lvl.pairMatching) order = withPairRound(order);
+  } else if(lvl.type === "practice"){
+    order = lvl.questions.map((_,i)=>({idx:i}));
   } else if(lvl.type === "reading"){
     currentReadingPages = lvl.pages;
     order = currentReadingPages.map((p,i)=>({idx:i}));
@@ -2230,12 +2437,20 @@ function renderQuestion(){
   pairArea.classList.add('hidden');
   pairArea.replaceChildren();
   mcArea.innerHTML = '';
+  mcArea.classList.remove('week-choice');
+  wordBox.classList.remove('week-prose');
+  document.getElementById('wordText').removeAttribute('lang');
+  const weekReading=document.getElementById('week51Reading');
+  weekReading.classList.add('hidden');
+  weekReading.replaceChildren();
   typeArea.classList.add('hidden');
   mcArea.classList.add('hidden');
   storyArea.classList.add('hidden');
   wordBox.classList.remove('hidden');
 
-  if(currentLevelType === "math"){
+  if(currentLevelType === "practice"){
+    renderWeek51Question(q, mcArea, weekReading);
+  } else if(currentLevelType === "math"){
     renderMathQuestion(q, mcArea, typeArea);
   } else if(currentLevelType === "reading"){
     wordBox.classList.add('hidden');
@@ -2247,6 +2462,104 @@ function renderQuestion(){
   } else {
     renderWordQuestion(q, mcArea, typeArea);
   }
+}
+
+function renderWeek51Question(q, mcArea, readingArea){
+  const task=currentPractice.questions[q.idx];
+  const make=(tag,cls,label)=>{
+    const node=document.createElement(tag);
+    if(cls) node.className=cls;
+    if(label) node.textContent=label;
+    return node;
+  };
+  const story=currentPractice.reading;
+  if(story){
+    const details=make("details","week-reading");
+    details.open=current===0;
+    details.appendChild(make("summary","","📖 Läs texten: "+story.title));
+    const passage=make("div");
+    passage.lang=story.lang;
+    for(const paragraph of story.text) passage.appendChild(make("p","",paragraph));
+    const listen=make("button","backbtn","🔊 Lyssna på texten");
+    listen.type="button";
+    listen.onclick=()=>speakPractice(story.text.join(" "),story.lang);
+    details.append(passage,listen);
+    if(story.translation){
+      const support=make("details","week-translate");
+      support.append(make("summary","","Jämför med svensk översättning"),make("p","week-translation-hint","Försök översätta högt först. Öppna sedan här och jämför."));
+      story.translation.forEach(t=>support.appendChild(make("p","",t)));
+      details.appendChild(support);
+    }
+    readingArea.appendChild(details);
+    readingArea.classList.remove("hidden");
+  }
+  const word=document.getElementById("wordText");
+  document.getElementById("wordLabel").textContent=task.label;
+  word.textContent=task.prompt;
+  if(task.lang) word.lang=task.lang;
+  else word.removeAttribute("lang");
+  if(!task.equation) document.getElementById("wordBox").classList.add("week-prose");
+  mcArea.classList.remove("hidden");
+  if(!task.equation && !task.fixed) mcArea.classList.add("week-choice");
+
+  if(task.own){
+    mcArea.appendChild(make("p","week-coach","Säg din egen idé högt eller skriv den på läxbladet först."));
+    const button=make("button","go-btn","Visa ett exempel");
+    button.type="button";
+    button.onclick=()=>{
+      if(answered) return;
+      answered=true;
+      button.disabled=true;
+      onCorrect();
+      const f=document.getElementById("feedback");
+      f.textContent="💡 Exempel: "+task.explain;
+      const next=document.getElementById("nextBtn");
+      next.classList.remove("hidden");
+      next.focus({preventScroll:true});
+    };
+    mcArea.appendChild(button);
+    return;
+  }
+  const renderChoices=()=>{
+    const entries=task.options.map((value,i)=>({value,i}));
+    const opts=task.fixed ? entries : shuffle(entries);
+    const controls=[];
+    for(const {value,i} of opts){
+      const btn=make("button","opt-btn",value);
+      btn.type="button";
+      btn.onclick=()=>{
+        if(answered) return;
+        answered=true;
+        const right=i===task.correct;
+        controls.forEach(({button,index})=>{
+          button.disabled=true;
+          if(index===task.correct) button.classList.add("correct");
+        });
+        if(right) onCorrect();
+        else{
+          btn.classList.add("wrong");
+          onWrong(task.options[task.correct]);
+        }
+        if(task.explain) document.getElementById("feedback").textContent += " "+task.explain;
+        const next=document.getElementById("nextBtn");
+        next.classList.remove("hidden");
+        next.focus({preventScroll:true});
+      };
+      controls.push({button:btn,index:i});
+      mcArea.appendChild(btn);
+    }
+    return controls;
+  };
+  if(task.ownMath){
+    mcArea.appendChild(make("p","week-coach","Räkna på papper först och förklara hur du tänkte."));
+    const reveal=make("button","go-btn","Visa svarsalternativen");
+    reveal.type="button";
+    reveal.onclick=()=>{
+      reveal.remove();
+      renderChoices()[0].button.focus({preventScroll:true});
+    };
+    mcArea.appendChild(reveal);
+  }else renderChoices();
 }
 
 function renderReadingPage(q){
@@ -2439,7 +2752,7 @@ function renderPairRound(q, area){
 }
 
 function chooseTileWords(words){
-  const shortWords = words.map((w,i)=>i).filter(i=>/^[a-z]{4,6}$/i.test(words[i].en));
+  const shortWords = words.map((w,i)=>i).filter(i=>supportsReviewTiles(words[i]));
   // Keep the example "built" in each round; vary the other short words.
   const example = shortWords.find(i=>words[i].en === "built");
   const mixed = shuffle(shortWords.filter(i=>i !== example));
