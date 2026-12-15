@@ -24,6 +24,7 @@
   v1.13 — 2026-12-09 — Flaxa! ger två försök som belöning efter en färdig läxnivå.
   v1.14 — 2026-12-09 — Flaxa! ger åtta nya försök per färdig läxnivå.
   v1.15 — 2026-12-09 — Dagens 6, glosrepetition, tänk före svaret och återkoppling med exempel.
+  v1.17 — 2026-12-15 — Luciamysteriet: elva glosor, bokstavsklossar och ledtrådar i tre scener.
   v1.16 — 2026-12-11 — Vecka 51: luciaglosor och läsning, svensk läsförståelse och julmatte utan skrivsvar.
 -->
 <style>
@@ -74,6 +75,9 @@
   .level-week51 .week-choice .opt-btn{text-align:left;}
   .level-week51 .word-box .speak-btn{margin-top:8px;}
   .level-week51 #feedback{line-height:1.4;}
+  .lucia-scene{border:1px solid var(--accent2);border-radius:14px;padding:12px 14px;margin-bottom:12px;background:#28213a;color:#fff4d7;}
+  .lucia-scene strong{display:block;color:#fcd979;margin-bottom:4px;}
+  .lucia-scene p{margin:0;line-height:1.45;}
   *{box-sizing:border-box;}
   html{-webkit-text-size-adjust:100%;}
   body{
@@ -750,7 +754,7 @@
 
   </div>
   <div class="noggin">Baserat på forskning om spaced retrieval &amp; aktiv återkallning (testing effect) — kortare, roliga övningspass ger bättre inlärning än att bara läsa listan.</div>
-  <div style="text-align:center; margin-top:8px; opacity:0.3; font-size:0.7em;">v1.16</div>
+  <div style="text-align:center; margin-top:8px; opacity:0.3; font-size:0.7em;">v1.17</div>
   <div style="text-align:center; margin-top:4px;">
     <button onclick="openAdminPrompt()" style="background:none; border:none; color:inherit; opacity:0.25; font-size:0.75em; cursor:pointer; padding:6px;">⚙ admin</button>
   </div>
@@ -1139,6 +1143,12 @@ function week51Practice(key,subject,name,icon,meta,questions,reading){
   return {id:"w2026-51-"+key,type:"practice",week51:subject,name,icon,meta,themeClass:"level-week51",questions,reading};
 }
 levels.push(
+  week51Practice("luciamysteriet","en","Luciamysteriet","🔍","Nytt · Hitta kronan med 11 glosor",[[1,0,"Ikväll ska vi fira. Vilket ord hör hemma i meningen?","Tonight we ___ Lucia Day.",[4,2,6]],[3,0,"Första ledtråden är en vit dräkt.","The singer at the door is ___.",[2,9,10]],[4,0,"Någon låtsas vara stjärna. Bygg ordet på engelska.",null],[0,0,"En bild av Lucia med en gloria leder vidare.","Lucia was an Italian ___.",[6,8,2]],[6,1,"Du möter en tärna som sett ett ljusspår.","The ___ carries a small candle.",[8,5,0]],[8,1,"På en stol ligger ett vitt nattlinne. Bygg ordet på engelska.",null],[7,1,"Ljusspåret leder till den försvunna kronan!","Lucia puts on the ___.",[8,10,5]],[9,1,"Bredvid kronan ligger en strutformad hatt.","Which word describes the shape of the hat?",[3,2,5]],[2,2,"Flera sångare väntar bakom dörren. Bygg ordet på engelska.",null],[10,2,"Du hittar pepparkakor till hela gruppen. Bygg ordet på engelska.",null],[5,2,"Kronan är tillbaka. Nu kan tåget gå!","The ___ can finally begin.",[0,7,10]]].map(([wordIndex,phase,clue,prompt,distractors])=>{
+    const word=week51Words[wordIndex];
+    const scene=["🔍 1/3 · Kronan är borta","🕯️ 2/3 · Följ ljusspåret","⭐ 3/3 · Rädda luciatåget"][phase];
+    if(!prompt) return {tileWord:word,scene,clue};
+    return {...week51Pick("Välj den engelska glosan",prompt,word.en,distractors.map(i=>week51Words[i].en),word.en+" = "+word.sv[0]+"."+(word.en==="coneshaped"?" Det stavas också cone-shaped.":"")),lang:"en-GB",scene,clue};
+  })),
   {id:"w2026-51-lucia-glosor",type:"words",week51:"en",name:"Luciaglosor",meta:"11 ord · klossar, ordpar och flerval",icon:"🕯️",themeClass:"level-week51",letterTiles:true,typedAnswers:false,pairMatching:true,words:week51Words},
   week51Practice("lucia-las","en","Läs om Lucia","📖","Kort engelsk text · 5 sant eller falskt",[
     week51TF("Lucia was a saint from Sweden.",false,"I texten kommer Lucia från Italien."),
@@ -2472,6 +2482,16 @@ function renderWeek51Question(q, mcArea, readingArea){
     if(label) node.textContent=label;
     return node;
   };
+  if(task.scene){
+    const scene=make("div","lucia-scene");
+    scene.append(make("strong","",task.scene),make("p","",task.clue));
+    readingArea.appendChild(scene);
+    readingArea.classList.remove("hidden");
+  }
+  if(task.tileWord){
+    renderTileQuestion(task.tileWord);
+    return;
+  }
   const story=currentPractice.reading;
   if(story){
     const details=make("details","week-reading");
@@ -3136,6 +3156,11 @@ function finishLevel(){
   else { emoji="🔁🛠️"; title="Bygg vidare!"; starCount=1;
     text=`Du fick ${score} Robux. Öva lite till — sen klarar du nästa runda lätt!`; }
 
+  if(currentLevelId === "w2026-51-luciamysteriet"){
+    emoji="🕯️⭐";
+    title="Luciatåget är räddat!";
+    text=`Kronan är tillbaka och sången kan börja. Du fick ${score} Robux!`;
+  }
   if(starCount === 3) spawnConfetti();
 
   document.getElementById('resultEmoji').textContent = emoji;
