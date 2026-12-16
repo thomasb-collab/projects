@@ -24,6 +24,7 @@
   v1.13 — 2026-12-09 — Flaxa! ger två försök som belöning efter en färdig läxnivå.
   v1.14 — 2026-12-09 — Flaxa! ger åtta nya försök per färdig läxnivå.
   v1.15 — 2026-12-09 — Dagens 6, glosrepetition, tänk före svaret och återkoppling med exempel.
+  v1.20 — 2026-12-16 — Två nya Flaxa-försök per avklarad läxnivå. Sparade försök behålls.
   v1.19 — 2026-12-16 — Alla elva luciaglosor som bokstavsklossar i en egen stavningsrunda.
   v1.18 — 2026-12-15 — Flaxa får julskrud: flygande ren, polkagrishinder och snö.
   v1.17 — 2026-12-15 — Luciamysteriet: elva glosor, bokstavsklossar och ledtrådar i tre scener.
@@ -756,7 +757,7 @@
 
   </div>
   <div class="noggin">Baserat på forskning om spaced retrieval &amp; aktiv återkallning (testing effect) — kortare, roliga övningspass ger bättre inlärning än att bara läsa listan.</div>
-  <div style="text-align:center; margin-top:8px; opacity:0.3; font-size:0.7em;">v1.19</div>
+  <div style="text-align:center; margin-top:8px; opacity:0.3; font-size:0.7em;">v1.20</div>
   <div style="text-align:center; margin-top:4px;">
     <button onclick="openAdminPrompt()" style="background:none; border:none; color:inherit; opacity:0.25; font-size:0.75em; cursor:pointer; padding:6px;">⚙ admin</button>
   </div>
@@ -3173,7 +3174,7 @@ function finishLevel(){
 }
 
 // ---------- FLAXA! ----------
-const FLAPPY_ATTEMPTS_PER_HOMEWORK = 8;
+const FLAPPY_ATTEMPTS_PER_HOMEWORK = 2;
 const BIRD = {width:320, height:360, ground:330, x:77, radius:10, pipeWidth:46};
 let flappyRun = null;
 
