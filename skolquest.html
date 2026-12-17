@@ -24,6 +24,7 @@
   v1.13 — 2026-12-09 — Flaxa! ger två försök som belöning efter en färdig läxnivå.
   v1.14 — 2026-12-09 — Flaxa! ger åtta nya försök per färdig läxnivå.
   v1.15 — 2026-12-09 — Dagens 6, glosrepetition, tänk före svaret och återkoppling med exempel.
+  v1.22 — 2026-12-17 — Tre minispel med egna rekord, utan att förbruka Flaxa-försök.
   v1.21 — 2026-12-17 — Stjärnor räknas på rätt svar, oberoende av Robux och streak.
   v1.20 — 2026-12-16 — Två nya Flaxa-försök per avklarad läxnivå. Sparade försök behålls.
   v1.19 — 2026-12-16 — Alla elva luciaglosor som bokstavsklossar i en egen stavningsrunda.
@@ -517,6 +518,10 @@
     margin-bottom:10px;
     text-transform:uppercase;
   }
+  .arcade-controls{display:flex;gap:.45rem;justify-content:center;flex-wrap:wrap}
+  #arcadeArea{text-align:center}
+  #arcadeCanvas{display:block;width:100%;max-width:420px;height:auto;margin:0 auto;border-radius:14px;background:#101b33}
+  #arcadeAct,#arcadeLeft,#arcadeRight{touch-action:none;user-select:none;min-height:44px}
 </style>
 </head>
 <body id="bodyEl">
@@ -574,6 +579,15 @@
         <p id="flappyHomeStatus">Gör klart en läxnivå för att låsa upp spelet.</p>
         <button type="button" class="go-btn hidden" id="flappyHomeButton" onclick="openFlappy()">Spela Flaxa!</button>
       </div>
+      <div class="flappy-reward">
+        <strong>🎮 Minispel</strong>
+        <p>Tre snabba spel. Dina Flaxa-försök går inte åt här.</p>
+        <div class="arcade-controls">
+          <button type="button" class="backbtn" onclick="openArcade('floor')">🏑 Innebandyduellen</button>
+          <button type="button" class="backbtn" onclick="openArcade('blocks')">💎 Blockruschen</button>
+          <button type="button" class="backbtn" onclick="openArcade('ninja')">🥷 Ninjahoppet</button>
+        </div>
+      </div>
       <div class="section-lbl">Engelska glosor</div>
       <div class="levels" id="levelListWords"></div>
       <div class="section-lbl">Matte</div>
@@ -584,6 +598,21 @@
       <div class="levels" id="levelListReading"></div>
       <div id="secretTeaserWrap"></div>
     </div>
+
+    <section id="arcadeArea" class="flappy-panel hidden" aria-labelledby="arcadeTitle">
+      <button type="button" class="backbtn" onclick="goHome()">⬅ Nivåer</button>
+      <h2 id="arcadeTitle" tabindex="-1"></h2>
+      <p id="arcadeHelp"></p>
+      <canvas id="arcadeCanvas" width="360" height="270" role="img"></canvas>
+      <p id="arcadeScore"></p>
+      <p id="arcadeMessage" aria-live="polite"></p>
+      <div class="arcade-controls">
+        <button id="arcadeStart" type="button" class="go-btn" onclick="startArcade()">Starta</button>
+        <button id="arcadeAct" type="button" class="go-btn hidden"></button>
+        <button id="arcadeLeft" type="button" class="go-btn hidden" onclick="arcadeMove(-1)" aria-label="Vänster">⬅</button>
+        <button id="arcadeRight" type="button" class="go-btn hidden" onclick="arcadeMove(1)" aria-label="Höger">➡</button>
+      </div>
+    </section>
 
     <!-- LEADERBOARD -->
     <div id="leaderboardArea" class="hidden">
@@ -758,7 +787,7 @@
 
   </div>
   <div class="noggin">Baserat på forskning om spaced retrieval &amp; aktiv återkallning (testing effect) — kortare, roliga övningspass ger bättre inlärning än att bara läsa listan.</div>
-  <div style="text-align:center; margin-top:8px; opacity:0.3; font-size:0.7em;">v1.21</div>
+  <div style="text-align:center; margin-top:8px; opacity:0.3; font-size:0.7em;">v1.22</div>
   <div style="text-align:center; margin-top:4px;">
     <button onclick="openAdminPrompt()" style="background:none; border:none; color:inherit; opacity:0.25; font-size:0.75em; cursor:pointer; padding:6px;">⚙ admin</button>
   </div>
@@ -1504,6 +1533,7 @@ function shuffle(arr){
 
 // ---------- HOME ----------
 function renderHome(){
+  closeArcade();
   closeFlappy();
   if(!currentUser){ showNameScreen(); return; }
   const flappyCount = flappyAttempts();
@@ -3944,6 +3974,220 @@ function initSecretScene(roomNum){
     }
   };
 }
+
+
+/* Minispelen håller sina rekord lokalt och använder aldrig läx- eller Flaxa-saldot. */
+const ARCADE = {
+  floor: {name:"🏑 Innebandyduellen", help:"Fem skott. Skjut när målvakten lämnar den lysande luckan fri. Mellanslag fungerar också.", unit:"mål"},
+  blocks:{name:"💎 Blockruschen", help:"Byt bana med pilarna. Samla diamanter och undvik de röda blocken.", unit:"diamanter"},
+  ninja: {name:"🥷 Ninjahoppet", help:"Håll inne Hopp och släpp när mätaren är grön. Mellanslag fungerar också.", unit:"tak"}
+};
+let arcade = null;
+let arcadeFrame = 0;
+const arcadeEl = id => document.getElementById("arcade"+id);
+function arcadeRecordKey(g){return "skolquest:arcade:v1:"+g.owner+":"+g.kind;}
+function arcadeBest(g){
+  try {return Math.max(0,Number(localStorage.getItem(arcadeRecordKey(g)))||0);} catch {return 0;}
+}
+function arcadeRemember(g){
+  try {if(g.points>arcadeBest(g)) localStorage.setItem(arcadeRecordKey(g), String(g.points));} catch {}
+}
+function freshArcade(kind,owner){
+  return {kind,owner,live:false,points:0,t:0,last:null,shots:0,freeze:0,
+          goalie:180,target:98,ball:null,lane:1,objects:[],spawn:.30,rows:0,
+          distance:135,charge:null,jump:null};
+}
+function openArcade(kind){
+  if(!Object.hasOwn(ARCADE,kind)||!currentUser||arcadeEl("Area").classList.contains("hidden")===false) return;
+  if(!arcadeEl("Canvas").getContext("2d")) return;
+  arcade = freshArcade(kind,currentUser);
+  document.getElementById("homeArea").classList.add("hidden");
+  arcadeEl("Area").classList.remove("hidden");
+  arcadeEl("Title").textContent=ARCADE[kind].name;
+  arcadeEl("Help").textContent=ARCADE[kind].help;
+  arcadeEl("Canvas").setAttribute("aria-label",ARCADE[kind].name);
+  arcadeEl("Message").textContent="Redo?";
+  arcadeEl("Start").textContent="Starta";
+  arcadeUI();
+  drawArcade(arcade);
+  arcadeEl("Title").focus();
+}
+function closeArcade(){
+  if(!arcade) return;
+  cancelAnimationFrame(arcadeFrame);
+  arcadeFrame=0;
+  arcade=null;
+  arcadeEl("Area").classList.add("hidden");
+}
+function arcadeUI(){
+  const g=arcade;
+  if(!g) return;
+  const shot=g.kind==="floor";
+  const blocks=g.kind==="blocks";
+  arcadeEl("Score").textContent=(shot ? g.points+" mål · "+g.shots+"/5 skott" : g.points+" "+ARCADE[g.kind].unit)+" · Rekord: "+arcadeBest(g);
+  arcadeEl("Start").classList.toggle("hidden",g.live);
+  arcadeEl("Act").classList.toggle("hidden",!g.live||blocks);
+  arcadeEl("Act").textContent=shot?"Skjut":"Hopp";
+  for(const name of ["Left","Right"]) arcadeEl(name).classList.toggle("hidden",!g.live||!blocks);
+}
+function startArcade(){
+  if(!arcade||arcade.live) return;
+  arcade=freshArcade(arcade.kind,arcade.owner);
+  arcade.live=true;
+  arcadeEl("Message").textContent="";
+  arcadeUI();
+  (arcade.kind==="blocks"?arcadeEl("Left"):arcadeEl("Act")).focus({preventScroll:true});
+  arcadeFrame=requestAnimationFrame(animateArcade);
+}
+function endArcade(g,message){
+  g.live=false;
+  g.charge=null;
+  arcadeRemember(g);
+  arcadeUI();
+  arcadeEl("Start").textContent="Spela igen";
+  arcadeEl("Message").textContent=message;
+  arcadeEl("Start").focus({preventScroll:true});
+}
+function arcadeMove(delta){
+  if(arcade?.live&&arcade.kind==="blocks") arcade.lane=Math.max(0,Math.min(2,arcade.lane+delta));
+}
+function arcadeShoot(g){
+  if(!g?.live||g.kind!=="floor"||g.freeze>0||g.shots>=5) return;
+  const goal=Math.abs(g.goalie-g.target)>37;
+  g.shots++;
+  g.freeze=.55;
+  g.ball={x:g.target,goal};
+}
+function arcadeHold(g){if(g?.live&&g.kind==="ninja"&&g.charge===null&&!g.jump)g.charge=g.t;}
+function arcadePower(g){return 75+155*Math.min(1,Math.max(0,(g.t-(g.charge??g.t))/.95));}
+function arcadeRelease(g,cancel=false){
+  if(!g?.live||g.kind!=="ninja"||g.charge===null||g.jump) return;
+  const reach=arcadePower(g);
+  g.charge=null;
+  if(!cancel)g.jump={reach,ok:Math.abs(reach-g.distance)<=21,time:0};
+}
+function stepArcade(g,dt,random=Math.random){
+  g.t+=dt;
+  if(g.kind==="floor"){
+    if(g.freeze>0){
+      g.freeze=Math.max(0,g.freeze-dt);
+      if(g.freeze===0){
+        if(g.ball.goal)g.points++;
+        const message=g.ball.goal?"Mål!":"Målvakten räddade!";
+        g.ball=null;
+        if(g.shots===5)return {done:true,message:"Slut! "+g.points+" av 5 mål."};
+        g.target=g.target===98?262:98;
+        return {message};
+      }
+    }else g.goalie=180+90*Math.sin(g.t*(2.25+g.shots*.22));
+  } else if(g.kind==="blocks"){
+    g.spawn-=dt;
+    if(g.spawn<=0){
+      g.spawn+=Math.max(.67,1.12-g.rows*.018);
+      const wall=Math.min(2,Math.floor(random()*3));
+      const gem=(wall+1+(random()<.5?0:1))%3;
+      g.objects.push({lane:wall,y:22,wall:true},{lane:gem,y:22,wall:false});
+      g.rows++;
+    }
+    for(const o of g.objects){
+      const prev=o.y;
+      o.y+=dt*(114+Math.min(g.rows*2.7,66));
+      if(prev<216&&o.y>=216&&o.lane===g.lane){
+        if(o.wall)return {done:true,message:"Krasch! Du tog "+g.points+" diamanter."};
+        g.points++;
+      }
+    }
+    g.objects=g.objects.filter(o=>o.y<276);
+  } else if(g.jump){
+    g.jump.time+=dt;
+    if(g.jump.time>=.55){
+      const ok=g.jump.ok;
+      g.jump=null;
+      if(!ok)return {done:true,message:"Missat tak! Du klarade "+g.points+" tak i rad."};
+      g.points++;
+      g.distance=112+Math.floor(random()*91);
+      return {message:"Snygg landning!"};
+    }
+  }
+  return null;
+}
+function drawArcade(g){
+  const c=arcadeEl("Canvas").getContext("2d");
+  if(!c) return;
+  const rect=(color,x,y,w,h)=>{c.fillStyle=color;c.fillRect(x,y,w,h);};
+  const dot=(color,x,y,r)=>{c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();};
+  const icon=(value,x,y)=>{c.font="24px sans-serif";c.textAlign="center";c.fillText(value,x,y);};
+  if(g.kind==="floor"){
+    rect("#b5e4fa",0,0,360,270);rect("#d3f0fb",0,100,360,170);
+    rect("#e75d58",50,50,260,70);rect("#29476a",56,56,248,58);
+    for(let i=64;i<303;i+=12)rect("#3c5774",i,56,1,58);
+    for(let i=63;i<114;i+=10)rect("#3c5774",56,i,248,1);
+    rect("#a9ee80",g.target-16,62,32,46);
+    rect("#1c3058",g.goalie-30,68,60,35);dot("#f0af59",g.goalie,66,12);
+    const f=g.ball?Math.min(1,(.55-g.freeze)/.34):0;
+    dot("#192f47",180+(g.target-180)*f,225-130*f,7);
+    icon("🏑",140,244);
+  }else if(g.kind==="blocks"){
+    rect("#183820",0,0,360,270);
+    for(let i=0;i<3;i++){rect(i===g.lane?"#42664b":"#294e35",33+i*99,0,96,270);}
+    for(const o of g.objects){
+      if(o.wall){rect("#eb6558",62+99*o.lane,o.y-15,37,29);rect("#a83835",65+99*o.lane,o.y+7,31,5);}
+      else icon("💎",81+99*o.lane,o.y+8);
+    }
+    rect("#cca262",66+99*g.lane,221,31,23);rect("#63b1e0",70+99*g.lane,231,23,11);
+  }else{
+    rect("#151d42",0,0,360,270);
+    dot("#f9e3a8",293,58,27);
+    for(let i=0;i<11;i++){const y=111+(i*19)%72;rect("#232e55",i*35,y,29,270-y);}
+    rect("#6354a5",14,176,77,94);
+    const next=63+g.distance;
+    rect("#6858aa",next-21,176,74,94);
+    rect("#b19bf2",14,176,77,7);rect("#b19bf2",next-21,176,74,7);
+    const f=g.jump ? Math.min(1,g.jump.time/.55):0;
+    icon("🥷",63+(g.jump?.reach||0)*f,172-Math.sin(f*Math.PI)*78);
+    rect("#252f55",62,221,233,17);
+    const a=233/155;
+    rect("#85e29a",62+(g.distance-21-75)*a,221,42*a,17);
+    if(g.charge!==null)rect("#ffde77",62+(arcadePower(g)-75)*a-2,218,4,23);
+  }
+}
+function animateArcade(now){
+  const g=arcade;
+  if(!g?.live) return;
+  const dt=g.last===null||document.hidden ? 0 : Math.min(.035,(now-g.last)/1000);
+  g.last=now;
+  const previous=g.points;
+  const outcome=stepArcade(g,dt);
+  drawArcade(g);
+  if(outcome?.done){endArcade(g,outcome.message);return;}
+  if(outcome?.message)arcadeEl("Message").textContent=outcome.message;
+  if(g.points!==previous||outcome)arcadeUI();
+  arcadeFrame=requestAnimationFrame(animateArcade);
+}
+arcadeEl("Act").addEventListener("pointerdown",e=>{
+  if(arcade?.kind!=="ninja"||!e.isPrimary||e.button!==0) return;
+  e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); arcadeHold(arcade);
+});
+arcadeEl("Act").addEventListener("pointerup",()=>arcadeRelease(arcade));
+arcadeEl("Act").addEventListener("pointercancel",()=>arcadeRelease(arcade,true));
+arcadeEl("Act").addEventListener("lostpointercapture",()=>arcadeRelease(arcade,true));
+arcadeEl("Act").addEventListener("click",()=>{const g=arcade;arcadeShoot(g);arcadeUI();});
+document.addEventListener("keydown",e=>{
+  if(!arcade?.live||e.altKey||e.ctrlKey||e.metaKey) return;
+  if(arcade.kind==="blocks"&&["ArrowLeft","ArrowRight"].includes(e.key)){
+    e.preventDefault();if(!e.repeat)arcadeMove(e.key==="ArrowLeft"?-1:1);
+  }
+  if(e.code==="Space"&&arcade.kind!=="blocks"){
+    e.preventDefault();
+    if(e.repeat)return;
+    if(arcade.kind==="floor"){arcadeShoot(arcade);arcadeUI();}
+    else arcadeHold(arcade);
+  }
+});
+document.addEventListener("keyup",e=>{
+  if(e.code==="Space"&&arcade?.live&&arcade.kind==="ninja"){e.preventDefault();arcadeRelease(arcade);}
+});
+window.addEventListener("blur",()=>arcadeRelease(arcade,true));
 
 loadPlayers();
 showNameScreen();
