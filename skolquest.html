@@ -24,6 +24,7 @@
   v1.13 — 2026-12-09 — Flaxa! ger två försök som belöning efter en färdig läxnivå.
   v1.14 — 2026-12-09 — Flaxa! ger åtta nya försök per färdig läxnivå.
   v1.15 — 2026-12-09 — Dagens 6, glosrepetition, tänk före svaret och återkoppling med exempel.
+  v1.21 — 2026-12-17 — Stjärnor räknas på rätt svar, oberoende av Robux och streak.
   v1.20 — 2026-12-16 — Två nya Flaxa-försök per avklarad läxnivå. Sparade försök behålls.
   v1.19 — 2026-12-16 — Alla elva luciaglosor som bokstavsklossar i en egen stavningsrunda.
   v1.18 — 2026-12-15 — Flaxa får julskrud: flygande ren, polkagrishinder och snö.
@@ -757,7 +758,7 @@
 
   </div>
   <div class="noggin">Baserat på forskning om spaced retrieval &amp; aktiv återkallning (testing effect) — kortare, roliga övningspass ger bättre inlärning än att bara läsa listan.</div>
-  <div style="text-align:center; margin-top:8px; opacity:0.3; font-size:0.7em;">v1.20</div>
+  <div style="text-align:center; margin-top:8px; opacity:0.3; font-size:0.7em;">v1.21</div>
   <div style="text-align:center; margin-top:4px;">
     <button onclick="openAdminPrompt()" style="background:none; border:none; color:inherit; opacity:0.25; font-size:0.75em; cursor:pointer; padding:6px;">⚙ admin</button>
   </div>
@@ -1232,6 +1233,14 @@ let streak = 0;
 let answered = false;
 let currentLevelId = null;
 let roundFinished = false;
+const correctRoundQuestions = new Set();
+function markRoundCorrect(){
+  if(order[current] && !order[current].reviewRetry) correctRoundQuestions.add(current);
+}
+function roundAccuracy(){
+  const total = order.filter(q=>!q.reviewRetry).length;
+  return total ? correctRoundQuestions.size / total : 0;
+}
 let currentWords = [];
 let currentReadingPages = [];
 let readingAttemptWrong = false;
@@ -2299,6 +2308,7 @@ function renderDailyCard(){
 
 function startDailyChallenge(){
   roundFinished = false;
+  correctRoundQuestions.clear();
   currentLevelId = 'daily';
   currentLevelType = 'words';
   resetWordReview(true);
@@ -2315,8 +2325,7 @@ function startDailyChallenge(){
 }
 
 function finishDailyChallenge(){
-  const maxScore = order.filter(q=>!q.reviewRetry).length * 30;
-  const pct = score / maxScore;
+  const pct = roundAccuracy();
   const today = todayStr();
   const already = wordReview?.profile.dailyDone === today || levelScores.dailyChallenge?.date === today;
   let bonus = 0;
@@ -2372,6 +2381,7 @@ function startLevel(levelId){
   const lvl = levels.find(l=>l.id===levelId);
   if(!lvl) return;
   roundFinished = false;
+  correctRoundQuestions.clear();
   currentPractice = lvl.type === 'practice' ? lvl : null;
   currentLevelId = levelId;
   currentLevelType = lvl.type;
@@ -2642,6 +2652,7 @@ function checkReadingOwnAnswer(){
   document.getElementById('typeArea').classList.add('hidden');
   fb.textContent = '📖 Exempel: ' + page.example + ' Jämför med ditt svar. Bra att du formulerade dig själv! +30 Robux';
   fb.className = 'feedback ok';
+  markRoundCorrect();
   score += 30;
   updateScore();
   addSessionPoints(30);
@@ -2654,6 +2665,7 @@ function selectReadingOption(btn, chosenIdx, correctIdx){
   if(chosenIdx === correctIdx){
     btn.classList.add('correct');
     document.querySelectorAll('#mcArea .opt-btn').forEach(b=>b.disabled=true);
+    markRoundCorrect();
     const bonus = readingAttemptWrong ? 15 : 30;
     score += bonus;
     updateScore();
@@ -3089,6 +3101,7 @@ function checkTyped(){
 }
 
 function onCorrect(){
+  markRoundCorrect();
   if(order[current]?.reviewRetry){
     const fb=document.getElementById('feedback');
     fb.className='feedback ok';
@@ -3142,7 +3155,7 @@ function finishLevel(){
   }
 
   const maxScore = order.filter(q=>!q.reviewRetry).length * 30;
-  const pct = score / maxScore;
+  const pct = roundAccuracy();
   const prev = levelScores[currentLevelId];
   const best = prev ? Math.max(prev.best, score) : score;
   const plays = prev ? (prev.plays || 0) + 1 : 1;
